@@ -144,6 +144,6 @@ const Mixer = (() => {
     if (!sound) out.effects = out.effects.filter(o => o.type != 'sound'); else out.effects.push(...Sfx.auto(out.effects).map(o => Core.cleanEffect(o, out))); return out;
   }
   const e0 = (type, t, dur, o) => ({ type, t, dur, ...o });
-  return { build };
+  return { build, GUARD };
 })();
 if (typeof module !== 'undefined') module.exports = { ELEMENTS, Assets, FightStyles, Mixer };

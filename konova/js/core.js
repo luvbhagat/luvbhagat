@@ -285,7 +285,7 @@ const Core = (() => {
   // Anime and fighting game extras
   fx('afterimage', 'Movement', .9, 'Glowing copies of a character left behind along its motion. Set "at" to that character, such as "A.HumanoidRootPart".', { count: n(4, 1, 8, 1), drift: v([0, 0, 1.6], 'extra studs between copies, behind the character'), ...col('#7c5cff', '#c9b8ff') }, (o, X, scene, anim) => {
     const a = scene.actors.find(q => q.id == (o.at || 'A').split('.')[0]) || scene.actors[0], q = new THREE.Vector3(), r = new THREE.Quaternion(), z = new THREE.Vector3(), eu = new THREE.Euler(), back = new THREE.Vector3(...o.drift).applyAxisAngle(new THREE.Vector3(0, 1, 0), a.yaw * D);
-    for (let i = 0; i < o.count; i++) { const t = o.dur * .5 * i / o.count, w = Rig.fk(a, anim[a.id], o.t + t); for (const n in w) { if (/RootPart|Hand|Foot/.test(n) || !RIGS[a.rig][n]) continue; w[n].decompose(q, r, z); eu.setFromQuaternion(r, 'XYZ'); const sz = RIGS[a.rig][n][1]; X.pr({ abs: 1, t, d: o.dur - t, sh: n == 'Head' ? 'ball' : 'box', s: (n == 'Head' ? [1.25, 1.25, 1.25] : sz).map(k => R3(k * 1.03)), p: [q.x + back.x * (o.count - i), q.y + back.y * (o.count - i), q.z + back.z * (o.count - i)].map(R3), r: [eu.x, eu.y, eu.z].map(k => R3(k / D)), c: mix(o.color, o.color2, i / o.count), mat: 'neon', ac: [0, .34 + .1 * i / o.count, .3, .28, 1, 0] }); } }
+    for (let i = 0; i < o.count; i++) { const t = o.dur * .5 * i / o.count, w = Rig.fk(a, anim[a.id], o.t + t); for (const n in w) { if (/RootPart|Hand|Foot/.test(n) || !RIGS[a.rig][n]) continue; w[n].decompose(q, r, z); eu.setFromQuaternion(r, 'XYZ'); const sz = Rig.table(a)[n][1]; X.pr({ abs: 1, t, d: o.dur - t, sh: n == 'Head' ? 'ball' : 'box', s: (n == 'Head' && !a.model ? [1.25, 1.25, 1.25].map(k => k * (a.scale || 1)) : sz).map(k => R3(k * 1.03)), p: [q.x + back.x * (o.count - i), q.y + back.y * (o.count - i), q.z + back.z * (o.count - i)].map(R3), r: [eu.x, eu.y, eu.z].map(k => R3(k / D)), c: mix(o.color, o.color2, i / o.count), mat: 'neon', ac: [0, .34 + .1 * i / o.count, .3, .28, 1, 0] }); } }
   });
   fx('dribble', 'Movement', 1.8, 'A ball dribbled in a zigzag from pos to "to", with trail, bounce rings and sparks.', { to: v([0, 0, -16], 'where it ends'), size: n(1.5, .3, 10, .1), bounces: n(5, 1, 14, 1), height: n(3, .5, 20, .5), weave: n(3.5, 0, 15, .5, 'how far it swings to each side'), ...col('#ff8a2b', '#fff0c2') }, (o, X) => {
     const M = o.bounces * 8, d = o.to.map((k, i) => k - o.pos[i]), L = Math.hypot(d[0], d[2]) || 1, sx = -d[2] / L, sz = d[0] / L, mv = [], path = [], at = k => { const w = Math.sin(k * o.bounces * Math.PI) * o.weave * (Math.floor(k * o.bounces * .999) % 2 ? 1 : 1), h = Math.abs(Math.sin(k * o.bounces * Math.PI)); return [d[0] * k + sx * w, o.size / 2 + h * o.height + d[1] * k, d[2] * k + sz * w].map(R3); };
@@ -297,7 +297,7 @@ const Core = (() => {
     for (let i = 0; i <= o.bounces; i++) { const q = at(i / o.bounces), p = [o.pos[0] + q[0], o.pos[1] + .12, o.pos[2] + q[2]].map(R3), t = o.dur * i / o.bounces * .985; X.ln({ t, d: .4, p, L: [circle(1, 28)], w: o.size * .22, c: o.color2, sc: ez('out', .4, o.size * 2.4), ac: POP, flat: 1, glow: .4 }); X.pt({ t, d: .1, p, tex: 'spark', n: 12, life: [.2, .45], speed: [6, 14], spread: 70, acc: [0, -30, 0], size: [0, .5, 1, 0], alpha: POP, cols: [o.color2, o.color], orient: 'vel' }); }
     X.li({ mv, c: o.color, b: 4, range: 16, ac: FADE });
   });
-  fx('telegraph', 'Impact', 1.4, 'Warning zone on the floor before an attack lands. The fill reaches the edge when the time is up.', { kind: e('circle', ['circle', 'line', 'cone', 'zones', 'cross']), size: n(9, 1, 80, .5, 'radius, or length for line and cone'), ...col('#ff2a3d', '#ffb0a0') }, (o, X) => {
+  fx('telegraph', 'Impact', 1.4, 'Warning zone on the floor before an attack lands. The fill reaches the edge when the time is up.', { kind: e('circle', ['circle', 'line', 'cone', 'zones', 'cross']), size: n(9, 1, 80, .5, 'radius, or half the length for line and cone'), damage: n(1, 0, 10, .1, 'boss fights: hit strength when the zone fills'), ...col('#ff2a3d', '#ffb0a0') }, (o, X) => {
     const AC = [0, 0, .08, .95, .85, 1, 1, 0], fill = [0, .3, .9, .42, 1, 0], P = p => add(o.pos, p), z = o.size, disc = (p, r) => { X.pr({ p: P([p[0], .08, p[2]]), sh: 'cyl', s: [r * 2, .06, r * 2], c: o.color, mat: 'neon', sx: ez('linear', .05, 1, 0, .92), ac: fill }); X.ln({ p: P([p[0], .16, p[2]]), L: [circle(r, 48), circle(r * .93, 48)], w: .3, c: o.color2, ac: AC, flat: 1, glow: .8 }); X.ln({ p: P([p[0], .15, p[2]]), L: [circle(r * .55, 36)], w: .22, c: o.color, ac: AC, flat: 1 }); };
     const lane = (yaw, len, w) => { const h = w / 2, r = [0, yaw, 0]; X.ln({ p: P([0, .1, 0]), r, L: [[0, 0, 0, 0, 0, -len]], w, c: o.color, d1: ez('linear', .02, 1, 0, .92), ac: fill, flat: 1 }); X.ln({ p: P([0, .16, 0]), r, L: [[-h, 0, 0, -h, 0, -len, h, 0, -len, h, 0, 0, -h, 0, 0]], w: .3, c: o.color2, ac: AC, flat: 1, glow: .8 }); const ch = []; for (let q = 1; q < 6; q++) { const y = -len * q / 6; ch.push([-h * .5, 0, y + h * .5, 0, 0, y, h * .5, 0, y + h * .5]); } X.ln({ p: P([0, .15, 0]), r, L: ch, w: .4, c: o.color2, ac: AC, flat: 1 }); };
     if (o.kind == 'circle') disc([0, 0, 0], z); if (o.kind == 'line') lane(0, z * 2, z * .55); if (o.kind == 'cross') for (let i = 0; i < 4; i++) lane(i * 90, z, z * .35);
@@ -387,9 +387,9 @@ const Core = (() => {
     if (POSES[p.base]) o = copy(POSES[p.base]); for (const k in p) { const q = SH[k] || k; if ((J.includes(q) || q == 'root') && Array.isArray(p[k])) o[q] = vec(p[k], [0, 0, 0]); } return o;
   }
   function clean(x) {
-    x = x && typeof x === 'object' ? x : {}; const o = { v: 1, name: String(x.name || 'Untitled').slice(0, 60), dur: num(x.dur, 6, .5, 60) };
+    x = x && typeof x === 'object' ? x : {}; const o = { v: 1, name: String(x.name || 'Untitled').slice(0, 60), dur: num(x.dur, 6, .5, 60), ...(/^[a-z0-9]{1,16}$/.test(x.move) ? { move: x.move } : {}) };
     o.actors = (Array.isArray(x.actors) && x.actors.length ? x.actors : [{ id: 'A' }]).slice(0, 8).map((a, i) => {
-      const L = LOOKS[a.look] || LOOKS[i ? 'dummy' : 'hero'], q = { id: /^[A-Za-z]\w{0,11}$/.test(a.id) ? a.id : String.fromCharCode(65 + i), rig: a.rig === 'R6' ? 'R6' : 'R15', pos: vec(a.pos, i ? [0, 0, -22] : [0, 0, 0]), yaw: num(a.yaw, i ? 180 : 0), colors: {}, gear: [] };
+      const L = LOOKS[a.look] || LOOKS[i ? 'dummy' : 'hero'], q = { id: /^[A-Za-z]\w{0,11}$/.test(a.id) ? a.id : String.fromCharCode(65 + i), rig: a.rig === 'R6' ? 'R6' : 'R15', ...(num(a.scale, 1, .2, 10) != 1 ? { scale: num(a.scale, 1, .2, 10) } : {}), ...(/^[a-z0-9]{1,24}$/.test(a.model) ? { model: a.model } : {}), ...(/^\w{3,20}$/.test(a.user) ? { user: a.user } : {}), pos: vec(a.pos, i ? [0, 0, -22] : [0, 0, 0]), yaw: num(a.yaw, i ? 180 : 0), colors: {}, gear: [] };
       for (const k in L.colors) q.colors[k] = hex(a.colors?.[k], L.colors[k]);
       q.gear = (Array.isArray(a.gear) ? a.gear : L.gear).slice(0, 60).filter(h => h && J.includes(h.part)).map(h => ({ part: h.part, shape: ['box', 'ball', 'wedge', 'cyl'].includes(h.shape) ? h.shape : 'box', size: vec(h.size, [1, 1, 1]).map(z => clamp(Math.abs(z), .05, 20)), pos: vec(h.pos, [0, 0, 0]), rot: vec(h.rot, [0, 0, 0]), color: hex(h.color, '#888888'), ...(h.neon ? { neon: 1 } : {}) }));
       return q;
@@ -401,10 +401,14 @@ const Core = (() => {
   }
 
   // ------------------------------------------------------------------ compile
+  // A bigger character crouches and falls further, but travels the distance you typed
+  const sink = (r, s) => [r[0], r[1] < 0 ? R3(r[1] * s) : r[1], r[2]], GROW = ['radius', 'size', 'height', 'length', 'width'];
+  // Effects fixed to a scaled character grow with it
+  const grown = (o, scene) => { const s = o.at && scene.actors.find(a => a.id == o.at.split('.')[0])?.scale; if (!s) return o; o = { ...o, pos: o.pos.map(x => R3(x * s)) }; for (const k of GROW) if (typeof o[k] == 'number') o[k] = R3(o[k] * s); return o; };
   function compile(scene) {
-    const prims = [], anim = {}; for (const a of scene.actors) { const tr = {}; for (const k of scene.anim[a.id] || []) for (const q in k.pose) (tr[q] ||= []).push([k.t, ...k.pose[q], k.ease]); anim[a.id] = tr; }
+    const prims = [], anim = {}; for (const a of scene.actors) { const tr = {}; for (const k of scene.anim[a.id] || []) for (const q in k.pose) (tr[q] ||= []).push([k.t, ...(q == 'root' && a.scale ? sink(k.pose[q], a.scale) : k.pose[q]), k.ease]); anim[a.id] = tr; }
     scene.effects.forEach((o, idx) => {
-      if (o.off) return; const rnd = RNG(idx * 977 + 13), base = { at: o.at };
+      if (o.off) return; o = grown(o, scene); const rnd = RNG(idx * 977 + 13), base = { at: o.at };
       const push = (k, q) => { const r = { k, ...base, ...q, t: R3(o.t + (q.t || 0)), d: R3(q.d ?? Math.max(.03, o.dur - (q.t || 0))), p: q.p || o.pos, fx: idx }; if (r.abs || !r.at) delete r.at; delete r.abs; if (k === 'pt') { r.sd = Math.floor(rnd() * 9999); if (!r.rate) delete r.rate; } for (const z in r) if (r[z] === undefined || r[z] === 0 && !['ac', 'emis', 't', 'n', 'alpha', 'aimScale'].includes(z)) delete r[z]; prims.push(r); };
       const X = { r: (a, z) => a + (z - a) * rnd() }; for (const k of ['pt', 'ln', 'pr', 'li', 'sc', 'sh', 'wd', 'sn']) X[k] = q => push(k, q);
       X.rocks = (count, R, color = '#4b4346') => { for (let i = 0; i < count; i++) { const a = X.r(0, TAU), q = X.r(.3, 1) * R, z = X.r(.35, 1.5) * (R / 12) ** .5, d = Math.min(o.dur, X.r(1.2, 1.9)); push('pr', { d, sh: i % 3 ? 'box' : 'wedge', s: [z, z * X.r(.6, 1), z * X.r(.6, 1)].map(R3), p: add(o.pos, [Math.cos(a) * q * .5, .2, Math.sin(a) * q * .5]), vel: [Math.cos(a) * q * 1.1, X.r(16, 42), Math.sin(a) * q * 1.1].map(R3), g: 60, tum: [X.r(-500, 500), X.r(-500, 500), 0].map(R3), c: mix(color, '#000000', X.r(0, .45)), mat: 'rock', sc: [0, 1, .75, 1, 1, 0] }); } };
@@ -415,12 +419,16 @@ const Core = (() => {
   // Index of the last key at or before t, and eased progress to the next one.
   const seg = (keys, t, time, ease) => { let i = -1; while (i + 1 < keys.length && time(keys[i + 1]) <= t) i++; if (i < 0) return [keys[0], keys[0], 0]; const a = keys[i], z = keys[i + 1]; return z ? [a, z, Ease[ease(z)]((t - time(a)) / (time(z) - time(a)))] : [a, a, 0]; };
 
+  // The floor area each warning covers, exactly as telegraph draws it: used for damage in boss fights.
+  // Shapes: {c:[x,z],r} circle, {l:[x,z],yaw,len,w} lane towards -Z, {k:[x,z],len} cone as wide as it is long
+  const HITS = scene => scene.effects.filter(o => o.type == 'telegraph' && !o.off).map(o => { const [x, , y] = o.pos, z = o.size, s = []; if (o.kind == 'circle') s.push({ c: [x, y], r: z }); if (o.kind == 'line') s.push({ l: [x, y], yaw: 0, len: z * 2, w: R3(z * .55) }); if (o.kind == 'cross') for (let i = 0; i < 4; i++) s.push({ l: [x, y], yaw: i * 90, len: z, w: R3(z * .35) }); if (o.kind == 'cone') s.push({ k: [x, y], len: z * 2 }); if (o.kind == 'zones') [[0, 0], [-1.1, .7], [1.1, .7], [0, -1.3]].forEach(p => s.push({ c: [R3(x + p[0] * z * .7), R3(y + p[1] * z * .7)], r: R3(z * .42) })); return { t: R3(o.t + o.dur * .9), dmg: o.damage, s }; }).sort((a, b) => a.t - b.t);
+
   // ------------------------------------------------------------------ what the AI is told
   function aiSpec() {
     const f = Object.values(FX).map(F => `${F.type} (${F.group}, dur ${F.dur}): ${F.help} {${Object.entries(F.params).map(([k, p]) => `${k}: ${p.k == 'e' ? p.o.join('|') : p.k == 'n' ? `${p.a}..${p.b}=${p.d}` : p.k == 'c' ? '#hex' : p.k == 'v' ? '[x,y,z]' : p.k == 'b' ? 'bool=' + p.d : p.k == 's' ? 'text' : p.k == 'x' ? 'recipe' : 'json'}${p.h ? ' ' + p.h : ''}`).join('; ')}}`).join('\n');
     return `SCENE FORMAT (JSON). Units are studs and seconds. Y is up, ground is y=0. Actor "A" is the caster at the origin facing -Z; targets stand around z=-20 with yaw 180 so they face A. A character is about 5 studs tall; its right side is +X.
 {"name":str,"dur":seconds,
-"actors":[{"id":"A","rig":"R15"|"R6","pos":[x,y,z],"yaw":deg,"look":"${Object.keys(LOOKS).join('|')}","colors":{"skin","torso","arms","hands","legs","shoes"},"gear":[{"part":joint,"shape":"box|ball|wedge|cyl","size":[x,y,z],"pos":[x,y,z] from the part centre (front is -Z),"rot":[deg],"color":"#hex","neon":0|1}]}],
+"actors":[{"id":"A","rig":"R15"|"R6","pos":[x,y,z],"yaw":deg,"scale":0.2-10 (optional body size),"look":"${Object.keys(LOOKS).join('|')}","colors":{"skin","torso","arms","hands","legs","shoes"},"gear":[{"part":joint,"shape":"box|ball|wedge|cyl","size":[x,y,z],"pos":[x,y,z] from the part centre (front is -Z),"rot":[deg],"color":"#hex","neon":0|1}]}],
 "anim":{"A":[{"t":s,"ease":ease,"pose":"poseName" or {"base":"poseName","root":[x,y,z] studs,"RightUpperArm":[x,y,z] degrees,...}}]},
 "camera":[{"t":s,"pos":[x,y,z],"look":[x,y,z],"fov":deg,"roll":deg,"ease":ease or "cut"}],
 "effects":[{"type":...,"t":start,"dur":s,"pos":[x,y,z],"at":"A.RightHand" (optional; pos is then an offset from that part), ...params}]}
@@ -432,6 +440,6 @@ ${Sfx.SPEC}
 EFFECTS (param: range=default):
 ${f}`;
   }
-  return { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3 };
+  return { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3, HITS };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

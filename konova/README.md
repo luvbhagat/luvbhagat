@@ -32,9 +32,22 @@ Optional:
 
 Sounds are synthesised in the browser (`js/sfx.js`) and exported as `sounds/*.wav`. Roblox only plays uploaded audio, so upload those files in Asset Manager, paste the ids under *Send to Studio > Sound ids* and export again. Until then the scene is silent in Roblox.
 
-## Rig your own mesh
+## Import your own avatars and monsters
 
-Rig > *Rig your own mesh*: load a `.glb` or `.obj`, adjust the joint sliders, download the split mesh, 3D Import it in Studio, then press **Rig as R15** or **Rig as R6** in the plugin. Each triangle goes to one body part, so joints are rigid like a classic Roblox character, not smoothly skinned.
+Rig > **Import character** takes `.glb`, `.vrm`, `.fbx` or `.obj` (up to 120k triangles), plus a separate texture picture if there is one. It is rigged at once:
+
+- With a skeleton or named parts (Mixamo, Blender, VRM, Roblox exports) the joints come from there. Otherwise they are guessed from the shape and can be moved with sliders.
+- Body types: humanoid, beast (four legs, use R15) and one piece (slime, ghost).
+- Parts are rigid, like a classic Roblox character, not smoothly skinned. Animation inside the file is not used.
+- It stays in this browser and travels inside saved project files. Every effect, animation and generated scene works on it.
+
+In Roblox it arrives as coloured blocks, which need no upload. For the smooth mesh: 3D Import the `.glb` from `smooth_mesh/`, press **Rig as R15** in the plugin, then **Swap into kit**. *Use a Roblox avatar* dresses a character as any username when the game runs.
+
+## Boss fights
+
+Boss > choose a body, then add attacks from the list, describe one to AI, or use your own scene. Every attack is an ordinary scene: edit its animation, effects and sound on the timeline. The red `telegraph` zone is also the hit zone, so damage lands exactly where and when it fills.
+
+**Put the boss in my game** downloads a folder for `ReplicatedStorage`: the rigged boss, attacks, entrance, defeat, health bar, and a server script that chases players, picks attacks in range, deals damage, gets angry at half health and respawns. Place a part named `KonovaBossSpawn` where it should stand. Settings are in the `Config` module. Clicking near the boss hurts it for testing; set `TestPunch = false` once you have weapons.
 
 ## AI
 
@@ -51,8 +64,9 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/sfx.js`, `js/audio.js` | Sound recipes and synthesiser, playback and imported audio |
 | `previews/`, `test/previews.js` | Animated thumbnails and the script that renders them. Run it after changing an asset |
 | `js/view.js`, `js/rig.js` | Preview and joint maths |
-| `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh splitting, `.rbxmx` writer |
+| `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh import and splitting, `.rbxmx` writer |
+| `js/models.js`, `js/boss.js` | Imported character library, boss attacks and fight builder |
 | `roblox/*.luau` | What runs in Roblox. Run `node build.js` after editing |
-| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ai.js` | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
+| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/ai.js` | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
 
-Not yet checked inside Roblox Studio itself: final look, the plugin's buttons, sound playback and the client/server scripts.
+Not yet checked inside Roblox Studio itself: final look, the plugin's buttons, sound playback, avatar loading and the client/server scripts. The boss scripts were run outside Studio against a simulated player.

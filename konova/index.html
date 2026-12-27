@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Konova</title>
-<meta name="claude:search" content="Konova is a studio for making Roblox VFX, fight animations and cutscenes, formerly called Ultcraft. Drag animated effect previews into a prompt, pick a fight style such as Anime or K.O., and AI builds the scene with sound. Has a live 3D preview, timeline, R6 and R15 rig viewer with 360 orbit, sound effect generator and Roblox Studio export. Dark video-editor look in violet and gold.">
+<meta name="claude:search" content="Konova is a studio for making Roblox VFX, fight animations and cutscenes, formerly called Ultcraft. Drag animated effect previews into a prompt, pick a fight style such as Anime or K.O., and AI builds the scene with sound. Imports your own avatars and monsters (glb, vrm, fbx, obj), rigs them automatically, and builds playable boss fights with attacks, damage zones and a health bar. Has a live 3D preview, timeline, R6 and R15 rig viewer with 360 orbit, sound effect generator and Roblox Studio export. Dark video-editor look in violet and gold.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%237b61ff' d='M7 4h11l-4 40H3z'/%3E%3Cpath fill='%23ffc935' d='M20 22 37 3l9 2-20 21z'/%3E%3Cpath fill='%237b61ff' d='m22 28 8-4 16 20H33z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css"></head><body data-tab="make" data-left="make" data-dock="assets">
@@ -10,8 +10,8 @@
 <label class="proj"><span>Project /</span><input id="name" aria-label="Scene name" maxlength="60" spellcheck="false"></label>
 <button id="ship" class="pri"><i data-i="out"></i>Send to Studio</button></header>
 <main>
-<nav id="rail" aria-label="Sections"><button data-t="make"><i data-i="spark"></i>Create</button><button data-t="assets"><i data-i="bolt"></i>Effects</button><button data-t="time"><i data-i="time"></i>Timeline</button><button data-t="cast"><i data-i="body"></i>Rig</button><button data-t="sound"><i data-i="wave"></i>Sound</button><button data-t="edit" class="m"><i data-i="tune"></i>Edit</button></nav>
-<aside id="left"><section id="make" class="pane"></section><section id="cast" class="pane"></section><section id="sound" class="pane"></section></aside>
+<nav id="rail" aria-label="Sections"><button data-t="make"><i data-i="spark"></i>Create</button><button data-t="assets"><i data-i="bolt"></i>Effects</button><button data-t="time"><i data-i="time"></i>Timeline</button><button data-t="cast"><i data-i="body"></i>Rig</button><button data-t="boss"><i data-i="boss"></i>Boss</button><button data-t="sound"><i data-i="wave"></i>Sound</button><button data-t="edit" class="m"><i data-i="tune"></i>Edit</button></nav>
+<aside id="left"><section id="make" class="pane"></section><section id="cast" class="pane"></section><section id="boss" class="pane"></section><section id="sound" class="pane"></section></aside>
 <div id="stage"><div id="view"><div class="bar"></div><div class="bar"></div><canvas class="sl" hidden></canvas><div class="mv" hidden></div><div id="hint" role="status" hidden></div><div id="busy" hidden><i></i><span></span></div><div id="rigbar"></div></div>
 <div id="play"><button class="ic" id="tostart" data-i="start" aria-label="Back to start"></button><button id="pp" aria-label="Play"></button><input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="Time"><output id="clock">0.00</output>
 <select id="speed" aria-label="Speed"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option><option value=".1">0.1×</option></select>
@@ -20,6 +20,6 @@
 <section id="dock"><nav class="tabs" id="docktabs"><button data-t="assets">Effects</button><button data-t="time">Timeline</button></nav><div id="assets"></div><div id="time"></div></section>
 </main>
 <dialog id="dlg"><div></div></dialog>
-<script src="vendor/three.min.js"></script><script src="vendor/three-extras.js"></script>
-<script src="js/sfx.js"></script><script src="js/core.js"></script><script src="js/rig.js"></script><script src="js/presets.js"></script><script src="js/assets.js"></script><script src="js/luau.js"></script><script src="js/export.js"></script><script src="js/mesh.js"></script><script src="js/view.js"></script><script src="js/audio.js"></script><script src="js/ai.js"></script><script src="js/app.js"></script>
+<script src="vendor/three.min.js"></script><script src="vendor/three-extras.js"></script><script src="vendor/three-fbx.js"></script>
+<script src="js/sfx.js"></script><script src="js/core.js"></script><script src="js/rig.js"></script><script src="js/presets.js"></script><script src="js/assets.js"></script><script src="js/boss.js"></script><script src="js/luau.js"></script><script src="js/export.js"></script><script src="js/mesh.js"></script><script src="js/view.js"></script><script src="js/models.js"></script><script src="js/audio.js"></script><script src="js/ai.js"></script><script src="js/app.js"></script>
 </body></html>

@@ -135,6 +135,8 @@ end
 local function wrapRig(model, anchored)
 	local rig = { model = model, joints = {}, r6 = model:FindFirstChild("Torso") ~= nil, anchored = anchored, order = {} }
 	rig.root = model:FindFirstChild("HumanoidRootPart")
+	local ground = model:FindFirstChild("GroundOffset") -- Konova rigs note how high their root stands
+	rig.size = if ground then ground.Value / 3 else 1
 	local byPart0 = {}
 	for _, j in model:GetDescendants() do
 		local p0, p1, c0
@@ -180,7 +182,7 @@ local function partCFrame(rig, name)
 	if rig.r6 then
 		local m = R6[name]
 		local p = m and rig.model:FindFirstChild(m[1])
-		return if p then p.CFrame * CF(0, m[2], 0) else nil
+		return if p then p.CFrame * CF(0, m[2] * (rig.size or 1), 0) else nil
 	end
 	local p = rig.model:FindFirstChild(name)
 	return if p then p.CFrame else nil
@@ -188,7 +190,8 @@ end
 local function groundFrame(model)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local hum = model:FindFirstChildOfClass("Humanoid")
-	local down = if model:FindFirstChild("Torso") then 3 else (if hum then hum.HipHeight else 2) + root.Size.Y / 2
+	local known = model:FindFirstChild("GroundOffset")
+	local down = if known then known.Value elseif model:FindFirstChild("Torso") then 3 else (if hum then hum.HipHeight else 2) + root.Size.Y / 2
 	local _, yaw = root.CFrame:ToOrientation()
 	return CF(root.Position - V(0, down, 0)) * CFrame.Angles(0, yaw, 0)
 end
@@ -718,7 +721,7 @@ function Runtime.play(scene, options)
 			local copy = rigsFolder[actor.id]:Clone()
 			copy.Parent = run.folder
 			local rig = wrapRig(copy, true)
-			rig.root.CFrame = base * CF(0, 3, 0)
+			rig.root.CFrame = base * CF(0, if copy:FindFirstChild("GroundOffset") then copy.GroundOffset.Value else 3, 0)
 			run.rigs[actor.id] = rig
 			poseRig(rig, scene.anim[actor.id] or {}, 0)
 			for _, e in rig.order do e.part.CFrame = e.parent.CFrame * e.joint.C0 * (e.now or CFrame.identity) * e.joint.C1:Inverse() end

@@ -147,6 +147,37 @@ local function rig(kind)
 end
 action("Rig as R15", function() rig("R15") end)
 action("Rig as R6", function() rig("R6") end)
+label("Use the smooth mesh in the game: select the model you just rigged, then also select the blocky character inside the kit's Rigs folder (Ctrl+click), and press this.")
+action("Swap into kit", function()
+	local new, old
+	for _, s in Selection:Get() do
+		if s:IsA("Model") and s:FindFirstChild("HumanoidRootPart") then
+			if s.Parent and s.Parent.Name == "Rigs" then old = s else new = s end
+		end
+	end
+	if not new or not old then say("Select both: your rigged model and the one inside Rigs."); return end
+	local recording = History:TryBeginRecording("Konova swap")
+	local function height()
+		local root, low = new.HumanoidRootPart, math.huge
+		for _, p in new:GetDescendants() do if p:IsA("BasePart") and p ~= root then low = math.min(low, p.Position.Y - p.Size.Y / 2) end end
+		return root.Position.Y - low
+	end
+	-- same body size as the blocky one, measured from top to bottom
+	local function tall(m)
+		local lo, hi = math.huge, -math.huge
+		for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Size.Y > 0.06 then lo, hi = math.min(lo, p.Position.Y - p.Size.Y / 2), math.max(hi, p.Position.Y + p.Size.Y / 2) end end
+		return hi - lo
+	end
+	new:ScaleTo(new:GetScale() * tall(old) / math.max(0.1, tall(new)))
+	local value = Instance.new("NumberValue")
+	value.Name, value.Value, value.Parent = "GroundOffset", height(), new
+	new.Name, new.HumanoidRootPart.Anchored = old.Name, true
+	local folder = old.Parent
+	old:Destroy()
+	new.Parent = folder
+	if recording then History:FinishRecording(recording, Enum.FinishRecordingOperation.Commit) end
+	say("Done. The kit now uses your smooth " .. new.Name .. ".")
+end)
 status = label("Ready.")
 status.TextColor3 = Color3.fromHex("#ffb39c")
 plugin.Unloading:Connect(stop)

@@ -16,17 +16,19 @@ What makes these look expensive:
 - Give every hit, release, dash and summon a "sound" effect at the same time. Layer two at the biggest impact.
 - Use "drawing" with your own polylines for shapes no effect covers (animals, weapons, sigils): 6 to 25 lines, points in about -1..1.`;
   const strip = s => { const o = Core.copy(s); delete o.v; return o; };
-  function prompt({ ask, scope, scene, fresh, frames, selected, style, mix = [], pal, dur, rig, sound = true }) {
+  function prompt({ cast, ask, scope, scene, fresh, frames, selected, style, mix = [], pal, dur, rig, sound = true }) {
     const ex = Presets.find(p => p.name == 'Glacier fang');
     let out = `${CRAFT}\n\n${Core.aiSpec()}\n\nSHORT EXAMPLE (style of data, not something to copy):\n${JSON.stringify(ex)}\n\n`;
     if (selected) return out + `Change ONE effect from this scene.\nIts JSON now:\n${JSON.stringify(selected)}\nRequest: ${ask}\n\nReply with only the full JSON object of that effect.`;
     if (!fresh) out += `CURRENT SCENE:\n${JSON.stringify(strip(scene))}\n\n`;
+    if (cast) out += `CAST. These characters are fixed, use exactly these ids and do not describe their colors or gear:\n${cast.map(a => `${a.id}: ${Models.all[a.model]?.name || a.user || 'default body'}, ${Core.R3(5.2 * (a.scale || 1))} studs tall${Models.beast(a) ? ', four legs: the arm joints are its FRONT legs, keep their swings small and rear up with LowerTorso x=+30' : ''}`).join('\n')}\n\n`;
     if (style) out += `FIGHT STYLE\n${FightStyles[style].ai}\n\n`;
     if (mix.length) out += `EFFECTS THE USER DRAGGED IN. Build the scene around these: use every one of them, at the moment in the fight where it belongs. Keep their effect types and character; you may retime, resize, recolour, move and extend them. Coordinates below assume the target stands at z -14.\n${mix.map(a => `${a.name}: ${JSON.stringify(a.fx)}`).join('\n')}\n\n`;
     if (pal) out += `Main colours: ${pal[0]} and ${pal[1]}.\n`; if (fresh && dur) out += `Length: about ${dur} seconds. Every actor uses rig ${rig}.\n`; if (!sound) out += 'Do not add sound effects.\n';
     out += `REQUEST: ${ask || (frames ? 'Recreate the feel of the reference with an original design.' : 'Surprise me with something spectacular that uses the effects above.')}\n`; if (frames) out += 'The attached image is a contact sheet of frames from a reference video, in reading order. Work out its beats, camera shots, palette, hero shape and layers, and build an original scene with the same energy.\n';
     return out + `\nReply with only one JSON object and no other text. ${scope == 'all' ? (fresh ? 'Include every key: name, dur, actors, anim, camera, effects.' : 'Include only the top-level keys you change; each key you include replaces the old one completely.') : `Include only the key "${SCOPES[scope][1]}", complete, because it replaces the old one.`} Keep numbers to 2 decimals, at most 36 effects, and leave out params that stay at their default.`;
   }
+  const bossPrompt = (b, ask) => `${CRAFT}\n\n${Core.aiSpec()}\n\n${Boss.spec(b)}\n\nEXAMPLE ATTACK for this boss (timing and format, not something to copy):\n${JSON.stringify((({ v, move, actors, ...r }) => r)(Boss.attack(b, 'slam')))}\n\nREQUEST: ${ask}\n\nReply with only one JSON object with the keys name, dur, anim, camera, effects. At most 22 effects.`;
   function parse(text) {
     const a = text.indexOf('{'), z = text.lastIndexOf('}'); if (a < 0 || z < a) throw Error('No JSON found in that answer.');
     try { return JSON.parse(text.slice(a, z + 1)); } catch { throw Error('The answer was not complete JSON. Try again, or ask for something shorter.'); }
@@ -51,5 +53,5 @@ What makes these look expensive:
     const r = await sample(text, { onText, signal, cache: false, modelTier: big ? 'complex' : 'default', ...(image ? { images: [image] } : {}) }); if (r.truncated) throw Error('The answer was cut off. Ask for a shorter scene, or one part at a time.'); return r.text;
   }
   const ready = (async () => { try { sample = await window.claude?.use?.('sample') || null; if (sample) images = !!(await sample.limits().catch(() => null))?.images; } catch { sample = null; } })();
-  return { SCOPES, prompt, soundPrompt, parse, merge, sheet, ask, ready, get on() { return !!sample; }, get images() { return images; }, explain: e => WORDS[e?.code] || (e instanceof Error && e.message) || 'Something interrupted the answer. Try again.' };
+  return { SCOPES, prompt, bossPrompt, soundPrompt, parse, merge, sheet, ask, ready, get on() { return !!sample; }, get images() { return images; }, explain: e => WORDS[e?.code] || (e instanceof Error && e.message) || 'Something interrupted the answer. Try again.' };
 })();

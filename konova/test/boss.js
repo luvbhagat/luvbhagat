@@ -1,0 +1,10 @@
+// node test/boss.js <outdir>  Checks boss attacks and writes a playable boss kit for test/boss.luau.
+const r = __dirname + '/../js/', fs = require('fs'), assert = require('assert'), out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
+global.THREE = require('../vendor/three.min.js'); global.Sfx = require(r + 'sfx.js'); global.Core = require(r + 'core.js'); global.Rig = require(r + 'rig.js'); global.LUAU = require(r + 'luau.js'); Object.assign(global, require(r + 'assets.js')); global.Boss = require(r + 'boss.js'); const Export = require(r + 'export.js');
+const b = Boss.make(), J = JSON.stringify; for (const kind in Boss.KIT) {
+  const s = Boss.attack(b, kind, 'x'), f = Boss.facts({ id: 'x', kind, scene: s }), q = Boss.KIT[kind]; assert(f.hits.length && f.hits.every(h => Math.abs(h.t - q.hit) < .06), kind + ' damage is off the beat'); assert(f.far > 15, kind + ' reaches too little');
+  const hero = Core.compile(s).anim.B, p = Rig.rootAt(hero, q.hit), home = s.actors[1].pos, x = home[0] - p.x, z = home[2] - p.z; assert(!f.hits.some(h => Boss.inside(h, x, z)), kind + ' hits the hero who dodged');
+}
+const again = Boss.restore(JSON.parse(J(b))); assert.equal(J(again), J(b), 'saving and loading changes the boss'); const f0 = Boss.facts(b.attacks[0]).far; Boss.setBody(b, { ...b.body, scale: 5 }); assert(Boss.facts(b.attacks[0]).far > f0 * 1.4, 'bigger boss, bigger zones'); Boss.setBody(b, { ...b.body, scale: 2.4 });
+const long = Boss.fight(b); assert(long.dur > 20 && long.dur <= 60 && long.effects.length < 200); Core.compile(long); assert(Boss.restore({ attacks: [{ scene: 5 }, {}], body: { rig: 9 }, health: 'x' }).attacks.length == 2);
+fs.writeFileSync(out + '/boss.rbxmx_', Export.boss(b)); fs.writeFileSync(out + '/zones.json', J(b.attacks.flatMap(a => Boss.facts(a).hits).map(h => { const pts = []; for (let x = -40; x <= 40; x += 5) for (let z = -60; z <= 20; z += 5) pts.push([x + .3, z + .3, Boss.inside(h, x + .3, z + .3)]); return { h, pts }; }))); console.log('BOSS JS PASS');
