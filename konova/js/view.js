@@ -133,13 +133,15 @@ const View = (() => {
   function buildRig(a) {
     const g = new THREE.Group(), parts = {}, R = Core.RIGS[a.rig]; const lam = (c, n) => n ? new THREE.MeshBasicMaterial({ color: col(c) }) : new THREE.MeshLambertMaterial({ color: col(c) });
     for (const n in R) { if (!R[n][0]) continue; const [, size, , , , slot] = R[n], h = new THREE.Group(), ms = custom[Rig.key(a)]?.[n]; h.matrixAutoUpdate = false; h.userData = { actor: a.id, part: n };
-      if (custom[Rig.key(a)]) { if (ms) h.add(ms.clone()); } else if (n == 'Head') { const m = new THREE.Mesh(headGeo(), lam(a.colors.skin)); if (a.rig == 'R6') m.position.y = .1; h.add(m); const f = new THREE.Mesh(new THREE.CylinderGeometry(.606, .606, 1, 20, 1, true, Math.PI - .75, 1.5), new THREE.MeshBasicMaterial({ map: face(), transparent: true })); f.position.y = m.position.y; f.scale.y = 1.05; h.add(f); }
+      if (custom[Rig.key(a)]) { if (ms && !bend[Rig.key(a)]) h.add(ms.clone()); } else if (n == 'Head') { const m = new THREE.Mesh(headGeo(), lam(a.colors.skin)); if (a.rig == 'R6') m.position.y = .1; h.add(m); const f = new THREE.Mesh(new THREE.CylinderGeometry(.606, .606, 1, 20, 1, true, Math.PI - .75, 1.5), new THREE.MeshBasicMaterial({ map: face(), transparent: true })); f.position.y = m.position.y; f.scale.y = 1.05; h.add(f); }
       else { const s = size.map(x => x - .02), m = new THREE.Mesh(geo('box'), lam(a.colors[slot])); m.scale.set(...s); h.add(m); if (a.rig == 'R6' && /Arm|Leg/.test(n)) { const e = new THREE.Mesh(geo('box'), lam(a.colors[/Arm/.test(n) ? 'hands' : 'shoes'])); e.scale.set(.99, .34, .99); e.position.y = -.835; h.add(e); } }
       parts[n] = h; g.add(h); }
     if (!custom[Rig.key(a)]) for (const q of a.gear) { let host = q.part, y = 0; if (a.rig == 'R6') { [host, y] = Core.R6PART[host]; if (host == 'Torso') y = q.part == 'UpperTorso' ? .2 : -.8; if (host == 'Head') y = .1; } const m = new THREE.Mesh(geo(q.shape), lam(q.color, q.neon)); m.scale.set(...q.size); m.position.set(q.pos[0], q.pos[1] + y, q.pos[2]); m.quaternion.copy(Rig.quat(...q.rot)); parts[host].add(m); }
+    // An imported body is one mesh that bends with all parts at once
+    const B = custom[Rig.key(a)] && bend[Rig.key(a)]; if (B) { const m = new THREE.SkinnedMesh(B.geo, B.mat); m.bindMode = 'detached'; m.bind(new THREE.Skeleton(B.names.map(n => parts[n]), B.names.map(n => new M4().makeTranslation(-B.center[n].x, -B.center[n].y, -B.center[n].z))), new M4()); m.frustumCulled = false; m.userData.names = B.names; g.add(m); }
     g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return { g, parts };
   }
-  let custom = {}; // 'model|rig' -> {part: Mesh}: imported characters
+  let bend = {}, custom = {}; // 'model|rig' -> {part: Mesh}: imported characters
 
   // ------------------------------------------------------------ public
   function init(el, cb) {
@@ -157,12 +159,12 @@ const View = (() => {
     composer = new THREE.EffectComposer(gl); composer.addPass(new THREE.RenderPass(scene, cam)); bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .4, .5, .86); composer.addPass(bloom);
     post = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, fc: { value: new C() }, fa: { value: 0 }, bw: { value: 0 }, inv: { value: 0 }, tint: { value: new C('#fff') }, con: { value: 0 }, sat: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;uniform vec3 fc,tint;uniform float fa,bw,inv,con,sat;varying vec2 u;void main(){vec3 c=min(texture2D(tDiffuse,u).rgb,vec3(1.));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.+sat);c=(c-.5)*(1.+con)+.5;c*=tint;float b=smoothstep(.42,.52,l);b=mix(b,1.-b,inv);c=mix(c,vec3(b),bw);c=mix(c,fc,fa);gl_FragColor=vec4(clamp(c,0.,1.),1.);}' }); composer.addPass(post);
     bars = [...el.querySelectorAll('.bar')]; lines = el.querySelector('.sl'); title = el.querySelector('.mv'); let dx, dy; const cv = gl.domElement;
-    cv.addEventListener('pointerdown', ev => { dx = ev.clientX; dy = ev.clientY; }); cv.addEventListener('pointerup', ev => { if (gizBusy || Math.hypot(ev.clientX - dx, ev.clientY - dy) > 5) return; const b = cv.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera({ x: (ev.clientX - b.left) / b.width * 2 - 1, y: 1 - (ev.clientY - b.top) / b.height * 2 }, cam); const hit = rc.intersectObjects(Object.values(rigs).map(r => r.g), true)[0]; let o = hit?.object; while (o && !o.userData.part) o = o.parent; onPick(o ? o.userData : null, hit?.point); });
+    cv.addEventListener('pointerdown', ev => { dx = ev.clientX; dy = ev.clientY; }); cv.addEventListener('pointerup', ev => { if (gizBusy || Math.hypot(ev.clientX - dx, ev.clientY - dy) > 5) return; const b = cv.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera({ x: (ev.clientX - b.left) / b.width * 2 - 1, y: 1 - (ev.clientY - b.top) / b.height * 2 }, cam); const hit = rc.intersectObjects(Object.values(rigs).map(r => r.g), true)[0]; let o = hit?.object; if (o?.isSkinnedMesh) { const i = hit.face.a, w = o.geometry.attributes; let k = 0; for (let q = 1; q < 4; q++) if (w.skinWeight.array[i * 4 + q] > w.skinWeight.array[i * 4 + k]) k = q; return onPick({ actor: Object.keys(rigs).find(a => rigs[a].g == o.parent), part: o.userData.names[w.skinIndex.array[i * 4 + k]] }, hit.point); } while (o && !o.userData.part) o = o.parent; onPick(o ? o.userData : null, hit?.point); });
     window.viewSize = new ResizeObserver(size); window.viewSize.observe(el); size();
   }
   function size() { const w = Math.max(2, wrap.clientWidth), h = Math.max(2, wrap.clientHeight); gl.setSize(w, h); composer.setPixelRatio(gl.getPixelRatio()); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); if (comp) draw(time); }
   function load(c) {
-    comp = c; fkCache.clear(); for (const k in rigs) scene.remove(rigs[k].g); rigs = {}; for (const a of c.actors) { rigs[a.id] = buildRig(a); scene.add(rigs[a.id].g); }
+    comp = c; fkCache.clear(); for (const k in rigs) scene.remove(rigs[k].g); rigs = {}; for (const a of c.actors) { rigs[a.id] = buildRig(a); rigs[a.id].g.visible = !staged; scene.add(rigs[a.id].g); }
     solids.forEach(s => { scene.remove(s.mesh); s.mesh.material.dispose(); }); solids = c.prims.filter(p => p.k == 'pr').map(p => { const mesh = new THREE.Mesh(geo(p.sh), mat(p)); mesh.visible = false; if (p.ac !== undefined || p.mat == 'force') mesh.renderOrder = 5; mesh.castShadow = p.mat == 'rock'; scene.add(mesh); return { p, mesh }; });
   }
   function draw(t) {
@@ -192,15 +194,21 @@ const View = (() => {
     bones.visible = true; const seg = [], pts = []; for (const a of comp.actors) { const T = Rig.table(a), W = fkNow[a.id], J = {}; for (const n in T) if (T[n][0]) J[n] = new V3(...T[n][3]).applyMatrix4(W[n]); for (const n in J) { pts.push(...J[n].toArray()); const par = T[n][0]; if (J[par]) seg.push(...J[par].toArray(), ...J[n].toArray()); if (!Object.values(T).some(q => q[0] == n)) { const e = new V3(0, n == 'Head' ? .6 * (a.scale || 1) : -T[n][1][1] / 2, 0).applyMatrix4(W[n]); seg.push(...J[n].toArray(), ...e.toArray()); pts.push(...e.toArray()); } } }
     bones.children.forEach((c, i) => { c.geometry.dispose(); c.geometry = new THREE.BufferGeometry(); c.geometry.setAttribute('position', new THREE.Float32BufferAttribute(i ? pts : seg, 3)); });
   }
-  let playing = false, skeleton = false, bones, lines;
+  let playing = false, skeleton = false, bones, lines, staged = null;
   return {
     set skeleton(b) { skeleton = b; }, orbitTo(yaw, pitch) { const d = cam.position.distanceTo(orbit.target); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d).add(orbit.target); }, get yaw() { return Math.atan2(cam.position.x - orbit.target.x, cam.position.z - orbit.target.z); }, get pitch() { return Math.asin(clamp((cam.position.y - orbit.target.y) / cam.position.distanceTo(orbit.target), -1, 1)); },
     ground(x, y) { const b = gl.domElement.getBoundingClientRect(); if (x < b.left || x > b.right || y < b.top || y > b.bottom) return null; const rc = new THREE.Raycaster(); rc.setFromCamera({ x: (x - b.left) / b.width * 2 - 1, y: 1 - (y - b.top) / b.height * 2 }, cam); const p = new V3(); return rc.ray.intersectPlane(new THREE.Plane(up, 0), p) && p.length() < 90 ? [Core.R3(p.x), 0, Core.R3(p.z)] : [0, 0, -14]; },
+    // Skeleton editor: shows one still body instead of the actors
+    stage(m) { if (staged) scene.remove(staged); staged = m || null; if (m) scene.add(m); for (const k in rigs) rigs[k].g.visible = !m; },
+    project(p) { const v = new V3(...p).project(cam); return [(v.x + 1) / 2 * wrap.clientWidth, (1 - v.y) / 2 * wrap.clientHeight]; },
+    // the point p moved to a place on the screen, staying at its depth
+    slide(p, x, y) { const b = gl.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(), n = new V3(); rc.setFromCamera({ x: (x - b.left) / b.width * 2 - 1, y: 1 - (y - b.top) / b.height * 2 }, cam); cam.getWorldDirection(n); const o = rc.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, new V3(...p)), new V3()); return o ? o.toArray() : p; },
+    get depthAxis() { const n = cam.getWorldDirection(new V3()); return Math.abs(n.x) > .92 ? 0 : Math.abs(n.z) > .92 ? 2 : -1; },
     init, load, draw, sprite, NAMES, get quads() { return quads.n; }, get canvas() { return gl.domElement; }, setPlaying(b) { playing = b; }, setQuality(q) { quality = q; },
     setCam(m) { if (m == 'free' && camMode == 'cut') { const d = new V3(0, 0, -1).applyQuaternion(cam.quaternion); orbit.target.copy(cam.position).addScaledVector(d, Math.max(6, Math.min(30, cam.position.length()))); cam.up.set(0, 1, 0); } camMode = m; orbit.enabled = m == 'free'; giz.enabled = true; },
     camPose() { const d = new V3(0, 0, -1).applyQuaternion(cam.quaternion), k = camMode == 'free' ? cam.position.distanceTo(orbit.target) : 12; return { pos: cam.position.toArray().map(Core.R3), look: cam.position.clone().addScaledVector(d, k).toArray().map(Core.R3), fov: Math.round(cam.fov) }; },
     look(pos, tgt) { cam.position.set(...pos); cam.up.set(0, 1, 0); cam.lookAt(...tgt); orbit.target.set(...tgt); },
     gizmo(mode, matrix) { if (!mode) return giz.detach(); giz.setMode(mode); giz.setSpace(mode == 'rotate' ? 'local' : 'world'); if (!gizBusy) { matrix.decompose(proxy.position, proxy.quaternion, proxy.scale); proxy.updateMatrixWorld(); } giz.attach(proxy); }, get gizBusy() { return gizBusy; },
-    fk: () => fkNow, setCustom(id, parts, table) { if (parts) { custom[id] = parts; Rig.custom[id] = table; } else { delete custom[id]; delete Rig.custom[id]; } }, get custom() { return custom; }, attachM,
+    fk: () => fkNow, setCustom(id, parts, table, skin) { if (skin) { skin.geo.boundingSphere = new THREE.Sphere(new V3(), 1e4); bend[id] = skin; } else delete bend[id]; if (parts) { custom[id] = parts; Rig.custom[id] = table; } else { delete custom[id]; delete Rig.custom[id]; } }, get custom() { return custom; }, attachM,
   };
 })();

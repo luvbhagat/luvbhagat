@@ -165,12 +165,19 @@ action("Swap into kit", function()
 	-- same body size as the blocky one, measured from top to bottom
 	local function tall(m)
 		local lo, hi = math.huge, -math.huge
-		for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Size.Y > 0.06 then lo, hi = math.min(lo, p.Position.Y - p.Size.Y / 2), math.max(hi, p.Position.Y + p.Size.Y / 2) end end
+		for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Name ~= "Block" and p.Size.Y > 0.06 then lo, hi = math.min(lo, p.Position.Y - p.Size.Y / 2), math.max(hi, p.Position.Y + p.Size.Y / 2) end end
 		return hi - lo
 	end
 	new:ScaleTo(new:GetScale() * tall(old) / math.max(0.1, tall(new)))
+	-- The blocky one carries the exact joints from Konova. Offsets are measured from the middle of each part, so they fit as they are.
+	local exact = {}
+	for _, j in old:GetDescendants() do if j:IsA("Motor6D") and j.Part1 then exact[j.Part1.Name] = j end end
+	for _, j in new:GetDescendants() do
+		local from = j:IsA("Motor6D") and j.Part1 and exact[j.Part1.Name]
+		if from then j.C0, j.C1 = from.C0, from.C1 end
+	end
 	local value = Instance.new("NumberValue")
-	value.Name, value.Value, value.Parent = "GroundOffset", height(), new
+	value.Name, value.Value, value.Parent = "GroundOffset", if old:FindFirstChild("GroundOffset") then old.GroundOffset.Value else height(), new
 	new.Name, new.HumanoidRootPart.Anchored = old.Name, true
 	local folder = old.Parent
 	old:Destroy()

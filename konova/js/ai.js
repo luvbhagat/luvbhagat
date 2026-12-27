@@ -29,6 +29,24 @@ What makes these look expensive:
     return out + `\nReply with only one JSON object and no other text. ${scope == 'all' ? (fresh ? 'Include every key: name, dur, actors, anim, camera, effects.' : 'Include only the top-level keys you change; each key you include replaces the old one completely.') : `Include only the key "${SCOPES[scope][1]}", complete, because it replaces the old one.`} Keep numbers to 2 decimals, at most 36 effects, and leave out params that stay at their default.`;
   }
   const bossPrompt = (b, ask) => `${CRAFT}\n\n${Core.aiSpec()}\n\n${Boss.spec(b)}\n\nEXAMPLE ATTACK for this boss (timing and format, not something to copy):\n${JSON.stringify((({ v, move, actors, ...r }) => r)(Boss.attack(b, 'slam')))}\n\nREQUEST: ${ask}\n\nReply with only one JSON object with the keys name, dur, anim, camera, effects. At most 22 effects.`;
+  const rigPrompt = () => `You are a character rigger. The picture shows ONE 3D character twice: FRONT (camera in front of it) on the left and SIDE (camera on its right-hand side) on the right. Each half has its own grid, 0 to 100 from left to right and 0 to 100 from TOP to BOTTOM.
+
+Find the joints a skeleton needs. Give the centre of the joint INSIDE the body, not a spot on its surface or on clothing. For each point give [x, y, sx]: x and y read off the FRONT half, sx the horizontal position of the same joint in the SIDE half.
+Points: ${Object.keys(Skin.WORDS).join(', ')}.
+"right" and "left" mean the CHARACTER's own right and left. When it faces the camera in FRONT, its right hand is on the left of the picture.
+hips = middle of the pelvis. waist = where the spine bends above the pelvis. neck = where the head turns on the body. headTop = top of the skull, not of horns or hair. shoulder = where the arm turns, inside the shoulder pad. handTip = end of the fingers or claws. toe = front end of the foot.
+For a four-legged body use the front legs as arms: shoulder = top of the front leg, elbow = its knee, wrist = its ankle, handTip = front end of its paw. hips = above the back legs, waist = middle of the back, neck = where the neck leaves the body, headTop = end of the head.
+Ignore weapons, wings, tails, capes and hair when placing limbs. If a joint is hidden, estimate it from the other side and from anatomy.
+
+Reply with only this JSON:
+{"body":"human" (stands on two legs, has arms) or "beast" (walks on four legs) or "single" (no legs: slime, ghost, ball),"facing":"front" or "back" or "left" or "right" (where its face points in the FRONT half: front = at the camera, left = to the left edge),"points":{"hips":[x,y,sx],...}}`;
+  const powerPrompt = ({ name, type, look, boss }) => `You design signature powers for a character in a Roblox fighting game. ${look ? `The character: ${look}.` : 'The picture shows the character.'} Its name is "${name}" and it ${type == 'beast' ? 'walks on four legs' : type == 'single' ? 'is one piece without limbs' : 'has arms and legs'}. ${boss ? 'It is a BOSS: think of heavy, readable attacks that players can dodge.' : 'A player controls it.'}
+Look at its shape, colours, weapon, material and mood, and suggest 5 different powers that could only belong to this character: a quick hit, a ranged one, an area one, a movement or defence one, and an ultimate. Original ideas, no names or moves from existing shows or games.
+For each: "name" (2-3 words), "why" (one short sentence: what about its look makes it fit), "prompt" (2-3 sentences describing the move beat by beat with body movement, effects, colours and camera, ready to hand to a scene generator), "effects" (2 to 4 ids from the list), "element" (one of ${Object.keys(ELEMENTS).join(', ')}), "attack" (closest of ${Object.entries(Boss.KIT).map(([k, q]) => `${k} = ${q.note}`).join('; ')}).
+Effect ids: ${Assets.list.filter(a => a.cat != 'Blocks' && a.cat != 'Boss').map(a => a.id).join(', ')}.
+Reply with only JSON: {"powers":[{"name":"","why":"","prompt":"","effects":[],"element":"","attack":""}]}`;
+  // Only ids that exist get through
+  const cleanPowers = got => { const l = (Array.isArray(got) ? got : got?.powers || []).filter(q => q && typeof q.name == 'string' && typeof q.prompt == 'string').slice(0, 6).map(q => ({ name: q.name.slice(0, 40), why: String(q.why || '').slice(0, 200), prompt: q.prompt.slice(0, 700), effects: (Array.isArray(q.effects) ? q.effects : []).filter(k => Assets.get(k)).slice(0, 4), element: ELEMENTS[q.element] ? q.element : 'fire', attack: Boss.KIT[q.attack] ? q.attack : 'slam' })); if (!l.length) throw Error('That answer had no usable powers. Try again.'); return l; };
   function parse(text) {
     const a = text.indexOf('{'), z = text.lastIndexOf('}'); if (a < 0 || z < a) throw Error('No JSON found in that answer.');
     try { return JSON.parse(text.slice(a, z + 1)); } catch { throw Error('The answer was not complete JSON. Try again, or ask for something shorter.'); }
@@ -53,5 +71,5 @@ What makes these look expensive:
     const r = await sample(text, { onText, signal, cache: false, modelTier: big ? 'complex' : 'default', ...(image ? { images: [image] } : {}) }); if (r.truncated) throw Error('The answer was cut off. Ask for a shorter scene, or one part at a time.'); return r.text;
   }
   const ready = (async () => { try { sample = await window.claude?.use?.('sample') || null; if (sample) images = !!(await sample.limits().catch(() => null))?.images; } catch { sample = null; } })();
-  return { SCOPES, prompt, bossPrompt, soundPrompt, parse, merge, sheet, ask, ready, get on() { return !!sample; }, get images() { return images; }, explain: e => WORDS[e?.code] || (e instanceof Error && e.message) || 'Something interrupted the answer. Try again.' };
+  return { SCOPES, rigPrompt, powerPrompt, cleanPowers, prompt, bossPrompt, soundPrompt, parse, merge, sheet, ask, ready, get on() { return !!sample; }, get images() { return images; }, explain: e => WORDS[e?.code] || (e instanceof Error && e.message) || 'Something interrupted the answer. Try again.' };
 })();

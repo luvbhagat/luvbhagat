@@ -36,12 +36,14 @@ Sounds are synthesised in the browser (`js/sfx.js`) and exported as `sounds/*.wa
 
 Rig > **Import character** takes `.glb`, `.vrm`, `.fbx` or `.obj` (up to 120k triangles), plus a separate texture picture if there is one. It is rigged at once:
 
-- With a skeleton or named parts (Mixamo, Blender, VRM, Roblox exports) the joints come from there. Otherwise they are guessed from the shape and can be moved with sliders.
+- With a skeleton or named parts (Mixamo, Blender, VRM, Roblox exports) the joints come from there. Otherwise they are read off the shape, and in Claude the AI rigs it from a front and a side picture.
+- **Rig with AI** does that again for any character, and turns it round if it faces the wrong way. **Move the skeleton** shows a dot on every joint: drag it onto the body, the other side follows.
+- **Powers that suit it**: five ideas with a ready prompt, effects and colours. The AI looks at the character; without AI its colours decide. Use one on Create, or add it as a boss attack.
 - Body types: humanoid, beast (four legs, use R15) and one piece (slime, ghost).
 - Parts are rigid, like a classic Roblox character, not smoothly skinned. Animation inside the file is not used.
 - It stays in this browser and travels inside saved project files. Every effect, animation and generated scene works on it.
 
-In Roblox it arrives as coloured blocks, which need no upload. For the smooth mesh: 3D Import the `.glb` from `smooth_mesh/`, press **Rig as R15** in the plugin, then **Swap into kit**. *Use a Roblox avatar* dresses a character as any username when the game runs.
+In Roblox it arrives as coloured blocks, which need no upload. For the smooth mesh: 3D Import the `.glb` from `smooth_mesh/`, press **Rig as R15** in the plugin, then **Swap into kit**, which copies the exact joints from Konova. Real meshes stay stiff per part in Roblox; the soft bending is in the preview only. *Use a Roblox avatar* dresses a character as any username when the game runs.
 
 ## Boss fights
 
@@ -63,10 +65,11 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/assets.js` | The draggable effects, the four fight styles and the instant (no AI) scene mixer |
 | `js/sfx.js`, `js/audio.js` | Sound recipes and synthesiser, playback and imported audio |
 | `previews/`, `test/previews.js` | Animated thumbnails and the script that renders them. Run it after changing an asset |
+| `js/skin.js`, `js/powers.js` | Skeleton guess, joint weights, bending; power ideas |
 | `js/view.js`, `js/rig.js` | Preview and joint maths |
 | `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh import and splitting, `.rbxmx` writer |
 | `js/models.js`, `js/boss.js` | Imported character library, boss attacks and fight builder |
 | `roblox/*.luau` | What runs in Roblox. Run `node build.js` after editing |
-| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/ai.js` | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
+| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/rig.js`, `test/ai.js` | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
 
 Not yet checked inside Roblox Studio itself: final look, the plugin's buttons, sound playback, avatar loading and the client/server scripts. The boss scripts were run outside Studio against a simulated player.
