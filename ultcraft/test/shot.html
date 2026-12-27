@@ -1,5 +1,0 @@
-<!DOCTYPE html><style>body{margin:0}#v{width:640px;height:360px;position:relative;overflow:hidden}canvas{display:block}.bar{position:absolute;left:0;right:0;background:#000;height:0}.bar:nth-of-type(1){top:0}.bar:nth-of-type(2){bottom:0}.mv{position:absolute;width:100%;text-align:center;font:700 26px sans-serif}</style>
-<div id=v><div class=bar></div><div class=bar></div><div class=mv hidden></div></div>
-<script src="../vendor/three.min.js"></script><script src="../vendor/three-extras.js"></script><script src="../js/core.js"></script><script src="../js/rig.js"></script><script src="../js/presets.js"></script><script src="../js/view.js"></script>
-<script>View.init(document.getElementById('v'),{pick(){},gizmo(){},orbit(){}});
-window.go=(i,t,free)=>{const s=Core.clean(Presets[i]);View.load(Core.compile(s));if(free)View.look(...free);View.setCam(s.camera.length&&!free?'cut':'free');if(free)View.look(...free);View.draw(t);View.draw(t);return View.quads}</script>
