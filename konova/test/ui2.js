@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
 (async () => {
   const out = process.argv[2], b = await chromium.launch({ args: ['--use-gl=swiftshader'] }), errs = [], c = await b.newContext({ viewport: { width: 1440, height: 860 } }); await c.route(/^https?:/, r => r.abort()); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForTimeout(400);
   const scene = () => p.evaluate(() => new Promise(r => setTimeout(() => r(JSON.parse(localStorage['ultcraft.scene'])), 500)));
-  await p.click('text=New empty scene'); await p.click('[data-c=free]');
+  await p.click('#docktabs [data-t=scenes]'); await p.click('text=New project'); await p.click('[data-c=free]');
   for (const rig of ['R15', 'R6']) {
     await p.click('[data-t=cast]'); await p.click(`text=${rig} (`); await p.click('[data-t=make]'); await p.click('[data-c=free]'); await p.waitForTimeout(200);
     // click the right arm where it is on screen

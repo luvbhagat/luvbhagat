@@ -199,7 +199,7 @@ const View = (() => {
     init, load, draw, sprite, NAMES, get quads() { return quads.n; }, get canvas() { return gl.domElement; }, setPlaying(b) { playing = b; }, setQuality(q) { quality = q; },
     setCam(m) { if (m == 'free' && camMode == 'cut') { const d = new V3(0, 0, -1).applyQuaternion(cam.quaternion); orbit.target.copy(cam.position).addScaledVector(d, Math.max(6, Math.min(30, cam.position.length()))); cam.up.set(0, 1, 0); } camMode = m; orbit.enabled = m == 'free'; giz.enabled = true; },
     camPose() { const d = new V3(0, 0, -1).applyQuaternion(cam.quaternion), k = camMode == 'free' ? cam.position.distanceTo(orbit.target) : 12; return { pos: cam.position.toArray().map(Core.R3), look: cam.position.clone().addScaledVector(d, k).toArray().map(Core.R3), fov: Math.round(cam.fov) }; },
-    look(pos, tgt) { cam.position.set(...pos); orbit.target.set(...tgt); },
+    look(pos, tgt) { cam.position.set(...pos); cam.up.set(0, 1, 0); cam.lookAt(...tgt); orbit.target.set(...tgt); },
     gizmo(mode, matrix) { if (!mode) return giz.detach(); giz.setMode(mode); giz.setSpace(mode == 'rotate' ? 'local' : 'world'); if (!gizBusy) { matrix.decompose(proxy.position, proxy.quaternion, proxy.scale); proxy.updateMatrixWorld(); } giz.attach(proxy); }, get gizBusy() { return gizBusy; },
     fk: () => fkNow, setCustom(id, parts, table) { if (parts) { custom[id] = parts; Rig.custom[id] = table; } else { delete custom[id]; delete Rig.custom[id]; } }, get custom() { return custom; }, attachM,
   };

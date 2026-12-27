@@ -12,12 +12,12 @@
 <main>
 <nav id="rail" aria-label="Sections"><button data-t="make"><i data-i="spark"></i>Create</button><button data-t="assets"><i data-i="bolt"></i>Effects</button><button data-t="time"><i data-i="time"></i>Timeline</button><button data-t="cast"><i data-i="body"></i>Rig</button><button data-t="boss"><i data-i="boss"></i>Boss</button><button data-t="sound"><i data-i="wave"></i>Sound</button><button data-t="edit" class="m"><i data-i="tune"></i>Edit</button></nav>
 <aside id="left"><section id="make" class="pane"></section><section id="cast" class="pane"></section><section id="boss" class="pane"></section><section id="sound" class="pane"></section></aside>
-<div id="stage"><div id="view"><div class="bar"></div><div class="bar"></div><canvas class="sl" hidden></canvas><div class="mv" hidden></div><div id="hint" role="status" hidden></div><div id="busy" hidden><i></i><span></span></div><div id="rigbar"></div></div>
+<div id="stage"><div id="view"><div class="bar"></div><div class="bar"></div><canvas class="sl" hidden></canvas><div class="mv" hidden></div><div id="hint" role="status" hidden></div><div id="busy" hidden><i></i><span></span></div><div id="rigbar"></div><div id="last" hidden></div></div>
 <div id="play"><button class="ic" id="tostart" data-i="start" aria-label="Back to start"></button><button id="pp" aria-label="Play"></button><input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="Time"><output id="clock">0.00</output>
 <select id="speed" aria-label="Speed"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option><option value=".1">0.1×</option></select>
-<button class="ic" id="mute" aria-label="Sound on or off"></button><div class="seg" id="camsw"><button data-c="cut">Cutscene</button><button data-c="free" title="Drag to look around. Press again to centre on the character.">360°</button></div><button class="ic" id="full" data-i="full" aria-label="Full screen"></button></div></div>
+<button class="ic" id="mute" aria-label="Sound on or off"></button><div class="seg" id="camsw"><button data-c="cut">Cutscene</button><button data-c="free" title="Drag to look around. Press again to centre on the character.">360°</button></div><button class="ic" id="big" data-i="wide" aria-pressed="false" aria-label="Hide panels for a larger preview" title="Hide panels for a larger preview"></button><button class="ic" id="full" data-i="full" aria-label="Full screen"></button></div></div>
 <section id="edit" class="pane"></section>
-<section id="dock"><nav class="tabs" id="docktabs"><button data-t="assets">Effects</button><button data-t="time">Timeline</button></nav><div id="assets"></div><div id="time"></div></section>
+<section id="dock"><nav class="tabs" id="docktabs"><button data-t="assets">Effects</button><button data-t="time">Timeline</button><button data-t="scenes">Scenes</button></nav><div id="assets"></div><div id="time"></div><div id="scenes"></div></section>
 </main>
 <dialog id="dlg"><div></div></dialog>
 <script src="vendor/three.min.js"></script><script src="vendor/three-extras.js"></script><script src="vendor/three-fbx.js"></script>
