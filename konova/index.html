@@ -17,7 +17,8 @@
 <select id="speed" aria-label="Speed"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option><option value=".1">0.1×</option></select>
 <button class="ic" id="mute" aria-label="Sound on or off"></button><div class="seg" id="camsw"><button data-c="cut">Cutscene</button><button data-c="free" title="Drag to look around. Press again to centre on the character.">360°</button></div><button class="ic" id="big" data-i="wide" aria-pressed="false" aria-label="Hide panels for a larger preview" title="Hide panels for a larger preview"></button><button class="ic" id="full" data-i="full" aria-label="Full screen"></button></div></div>
 <section id="edit" class="pane"></section>
-<section id="dock"><nav class="tabs" id="docktabs"><button data-t="assets">Effects</button><button data-t="time">Timeline</button><button data-t="scenes">Scenes</button></nav><div id="assets"></div><div id="time"></div><div id="scenes"></div></section>
+<section id="dock"><nav class="tabs" id="docktabs"><button data-t="assets">Effects</button><button data-t="scenes">Scenes</button><button data-t="edit" id="edittab">Edit</button></nav><div id="assets"></div><div id="scenes"></div></section>
+<div id="time"></div>
 </main>
 <dialog id="dlg"><div></div></dialog>
 <script src="vendor/three.min.js"></script><script src="vendor/three-extras.js"></script><script src="vendor/three-fbx.js"></script>
