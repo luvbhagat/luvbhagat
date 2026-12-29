@@ -463,7 +463,7 @@ const Core = (() => {
   }
   function cleanPose(p) {
     let o = {}; if (typeof p === 'string') return copy(POSES[p] || POSES.idle); if (!p || typeof p !== 'object') return copy(POSES.idle);
-    if (POSES[p.base]) o = copy(POSES[p.base]); for (const k in p) { const q = SH[k] || k; if ((J.includes(q) || q == 'root') && Array.isArray(p[k])) o[q] = vec(p[k], [0, 0, 0]); } return o;
+    if (POSES[p.base]) o = copy(POSES[p.base]); for (const k in p) { const q = SH[k] || k; if ((J.includes(q) || q == 'root' || EXTRA[q]) && Array.isArray(p[k])) o[q] = vec(p[k], [0, 0, 0]); } return o;
   }
   function clean(x) {
     x = x && typeof x === 'object' ? x : {}; const o = { v: 1, name: String(x.name || 'Untitled').slice(0, 60), dur: num(x.dur, 6, .5, 60), ...(/^[a-z0-9]{1,16}$/.test(x.move) ? { move: x.move } : {}) };
@@ -486,7 +486,7 @@ const Core = (() => {
   const grown = (o, scene) => { const s = o.at && scene.actors.find(a => a.id == o.at.split('.')[0])?.scale; if (!s) return o; o = { ...o, pos: o.pos.map(x => R3(x * s)) }; for (const k of GROW) if (typeof o[k] == 'number') o[k] = R3(o[k] * s); return o; };
   // The keys go through Motion (motion.js), which turns them into believable movement. raw keeps the keys as typed
   function compile(scene, opt) {
-    const prims = [], anim = {}, raw = {}; for (const a of scene.actors) { const tr = {}; for (const k of scene.anim[a.id] || []) for (const q in k.pose) (tr[q] ||= []).push([k.t, ...(q == 'root' && a.scale ? sink(k.pose[q], a.scale) : k.pose[q]), k.ease]); raw[a.id] = tr; anim[a.id] = self.polish ? self.polish(a, tr, scene.dur, opt) : tr; }
+    const prims = [], anim = {}, raw = {}; for (const a of scene.actors) { const tr = {}, all = scene.anim[a.id] || [], keys = self.adapt ? self.adapt(a, all) : all, own = typeof Rig != 'undefined' && Rig.custom[Rig.key(a)], more = Object.keys(EXTRA).filter(j => own?.[j] && keys.some(k => k.pose[j])); for (const k of keys) for (const q of [...Object.keys(k.pose).filter(q => !EXTRA[q]), ...more]) if (!k.pose[q]) tr[q] = [...tr[q] || [], [k.t, 0, 0, 0, k.ease]]; else (tr[q] ||= []).push([k.t, ...(q == 'root' && a.scale ? sink(k.pose[q], a.scale) : k.pose[q]), k.ease]); raw[a.id] = tr; anim[a.id] = self.polish ? self.polish(a, tr, scene.dur, opt) : tr; }
     scene.effects.forEach((o, idx) => {
       if (o.off) return; o = grown(o, scene); const rnd = RNG(idx * 977 + 13), base = { at: o.at };
       const push = (k, q) => { const r = { k, ...base, ...q, t: R3(o.t + (q.t || 0)), d: R3(q.d ?? Math.max(.03, o.dur - (q.t || 0))), p: q.p || o.pos, fx: idx }; if (r.abs || !r.at) delete r.at; delete r.abs; if (k === 'pt') { r.sd = Math.floor(rnd() * 9999); if (!r.rate) delete r.rate; } for (const z in r) if (r[z] === undefined || r[z] === 0 && !['ac', 'emis', 't', 'n', 'alpha', 'aimScale'].includes(z)) delete r[z]; if (r.c2 && r.mat == 'neon' && lum(r.c2) > .7 && lum(r.c) > .55) r.c2 = dark(o.color, .4); prims.push(r); };

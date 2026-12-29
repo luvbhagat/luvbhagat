@@ -41,16 +41,24 @@ const Motion = (() => {
 
   // Four-legged bodies: the front legs are the arms of the rig
   const LEG4 = [['RightUpperArm', 'RightLowerArm', 'RightHand'], ['LeftUpperArm', 'LeftLowerArm', 'LeftHand'], ['RightUpperLeg', 'RightLowerLeg', 'RightFoot'], ['LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot']], isFour = a => a.rig != 'R6' && a.model && typeof Models != 'undefined' && /beast/.test(Models.all[a.model]?.opt.type || ''), turnBy = (n, a) => [n[0] * sin(a / 2), n[1] * sin(a / 2), n[2] * sin(a / 2), cos(a / 2)], still = Object.fromEntries(J.map(j => [j, I]));
-  const tips = R => { const o = fk(R, still, [0, 0, 0]); return LEG4.map(([up, lo, last]) => { const end = R.T[last] ? last : lo, tip = [0, -R.T[end][1][1] / 2, 0], hip = add(o[up][0], R.T[up][3]); const knee = add(o[lo][0], R.T[lo][3]), a = sub(knee, hip), b = sub(add(o[end][0], tip), knee), n = cross(a, b), side = len(n) > .1 * len(a) * len(b) && abs(n[0]) > .5 * len(n) ? unit(n) : [-1, 0, 0]; return { up, lo, end, tip, side, y: o[end][0][1] + tip[1], size: hip[1] - R.floor }; }); };
+  const tips = R => { const o = fk(R, still, [0, 0, 0]); return LEG4.map(([up, lo, last]) => { const end = R.T[last] ? last : lo, tip = [0, -R.T[end][1][1] / 2, 0], hip = add(o[up][0], R.T[up][3]); const knee = add(o[lo][0], R.T[lo][3]), a = sub(knee, hip), b = sub(add(o[end][0], tip), knee), n = cross(a, b), side = len(n) > .1 * len(a) * len(b) && abs(n[0]) > .5 * len(n) ? unit(n) : [-1, 0, 0]; return { up, lo, end, last: R.T[last] ? 1 : 0, tip, side, rest: add(o[end][0], tip), y: o[end][0][1] + tip[1], size: hip[1] - R.floor }; }); };
   // How fast a walk that is played on the spot has to travel so that its feet do not slide (studs per second)
   function pace(actor, tr, dur) {
     const R = rigInfo(actor), four = isFour(actor); if (!tr.root || (!four && !R.legs) || !(dur > 0)) return 0; const K = {}; for (const j in tr) K[j] = tr[j].map(k => ({ t: k[0], q: eul(k[1], k[2], k[3]), p: k.slice(1, 4) })); const get = (k, t, f, l) => { if (!k) return I; let i = 0; while (i < k.length - 2 && k[i + 1].t <= t) i++; const a = k[i], b = k[i + 1] || a; return l(a[f], b[f], b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0); };
     const feet = four ? tips(R) : ['Right', 'Left'].map(S => R.r6 ? { end: S + ' Leg', tip: [0, -R.T[S + ' Leg'][1][1] / 2, 0] } : { end: S + 'Foot', tip: [0, 0, 0] }), P = t => { const o = fk(R, Object.fromEntries(J.map(j => [j, get(K[j], t, 'q', slerp)])), get(K.root, t, 'p', mix)); return feet.map(l => add(o[l.end][0], rot(o[l.end][1], l.tip))); };
-    const V = [], N = 48; for (let i = 0, a = P(0); i < N; i++) { const b = P(dur * (i + 1) / N); a.forEach((x, n) => { const v = (b[n][2] - x[2]) * N / dur; if (v > .5 && (x[1] + b[n][1]) / 2 < R.floor + .55 * R.s) V.push(v); }); a = b; } V.sort((a, b) => a - b); return V.length ? R3(V[V.length >> 1]) : 0;
+    const V = [], N = 48; for (let i = 0, a = P(0); i < N; i++) { const b = P(dur * (i + 1) / N); a.forEach((x, n) => { const v = (b[n][2] - x[2]) * N / dur; if (v > .5) V.push([v, (x[1] + b[n][1]) / 2]); }); a = b; } const low = min(...V.map(q => q[1])); V.splice(0, 1e9, ...V.filter(q => q[1] < low + .3 * R.s).map(q => q[0])); V.sort((a, b) => a - b); return V.length ? R3(V[V.length >> 1]) : 0;
   }
 
+  const Models_plan = a => (a.model && typeof Models != 'undefined' && Models.all[a.model]?.m?.plan) || '';
+  // How animals carry themselves. ph: when in the cycle each foot lands, duty: part of the cycle it stands, st: step length and lift: step height in leg lengths
+  const GAIT = {
+    walk: { ph: [.25, .75, 0, .5], duty: .64, st: 1.02, lift: .3, low: .06, bob: .035, roll: 4.5, yaw: 6, pitch: 1.4, nod: 4 }, // one foot after the other: hind, fore, hind, fore
+    run: { ph: [.42, .55, 0, .12], duty: .33, st: 1.25, lift: .46, low: .05, bob: .17, roll: 1.6, yaw: 2.5, pitch: 8, nod: 7 }, // gallop: hind pair, fore pair, then all in the air
+    bug: { ph: [0, .5, .5, 0], duty: .56, st: .75, lift: .34, low: .04, bob: .02, roll: 2, yaw: 3.5, pitch: .6, nod: 2 },
+  };
+
   function bake(actor, raw, dur, opt = {}) {
-    const names = Object.keys(raw).filter(k => k != 'root'), times = [...new Set(Object.values(raw).flat().map(k => k[0]))].sort((a, b) => a - b); if (!times.length) return raw;
+    const names = Object.keys(raw).filter(k => k != 'root' && !Core.EXTRA[k]), times = [...new Set(Object.values(raw).flat().map(k => k[0]))].sort((a, b) => a - b); if (!times.length) return raw;
     const R = rigInfo(actor), s = R.s, snappy = actor.motion == 'snappy', life = snappy ? .5 : 1, heavy = max(1, s) ** -.3, loop = opt.loop && times[times.length - 1] > .2 ? times[times.length - 1] : 0, end = loop || max(dur, times[times.length - 1]);
     let seed = 0; for (const c of actor.id) seed = (seed * 31 + c.charCodeAt(0)) % 97; const ph = seed / 97 * TAU;
     // ---- the keys as quaternions
@@ -107,14 +115,15 @@ const Motion = (() => {
     }
 
     // ---- four legs: which ones stand at every key, where, and the hop from one place to the next
-    const four = isFour(actor) && LEG4.every(([a, b]) => R.T[a] && R.T[b]) && R.T.LowerTorso, kin = four ? tips(R) : [], stand4 = [], far = loop ? .9 : .55;
+    const four = isFour(actor) && LEG4.every(([a, b]) => R.T[a] && R.T[b]) && R.T.LowerTorso, plan = Models_plan(actor), kin = four ? tips(R).filter(l => l.y < R.floor + .6 * s) : [], stand4 = [], far = loop ? .9 : .55, low4 = -.3 * (kin[0]?.size || 9);
+    if (four) for (const k of rt) if (k.p[1] < low4 && rot(at(tr.LowerTorso, k.t, 'q', slerp), [0, 1, 0])[1] > .55) k.p = [k.p[0], low4 + (k.p[1] - low4) * .15, k.p[2]]; // short legs do not crouch deeper than they are long
     if (four) for (const t of times) {
       const q = exact(t), p = at(rt, t, 'p', mix), o = fk(R, q, p), up = rot(o.LowerTorso[1], [0, 1, 0])[1], T4 = kin.map(l => add(o[l.end][0], rot(o[l.end][1], l.tip))), low = min(...T4.map((x, i) => x[1] - kin[i].y)), ground = up > .55 && low > -1.8 * s && low < .9 * s, dy = ground ? -max(0, low) : 0;
       stand4.push({ t, ground, dy, feet: T4.map((x, i) => { const l = kin[i], hip = add(o[l.up][0], rot(o[l.up][1], R.T[l.up][3])), off = l.size * (loop ? .75 : .5); return { p: [x[0], R.floor, hip[2] + clamp(x[2] - hip[2], -off, off)], on: ground && x[1] + dy - l.y < far * s }; }) });
     }
     // a paw stays where it is while the body moves a little over it
     if (four && !loop) for (let i = 1; i < stand4.length - 1; i++) stand4[i].feet.forEach((f, n) => { const g = stand4[i - 1].feet[n]; if (f.on && g.on && hypot(f.p[0] - g.p[0], f.p[2] - g.p[2]) < 1.1 * s) f.p = g.p.slice(); });
-    if (four) for (const k of rt) { const z = stand4.find(q => q.t == k.t); if (z && z.dy) k.p = add(k.p, [0, z.dy, 0]); }
+    if (four) for (const k of plan == 'octopus' && loop ? [] : rt) { const z = stand4.find(q => q.t == k.t); if (z && z.dy) k.p = add(k.p, [0, z.dy, 0]); }
     function pawAt(n, t) {
       const i = clamp(find(stand4, t), 0, stand4.length - 1), A = stand4[i], B = stand4[i + 1], a = A.feet[n], b = B?.feet[n]; if (!B || t < A.t) return a.on ? { p: a.p, w: 1 } : null; if (!a.on && !b.on) return null;
       const u = (t - A.t) / (B.t - A.t), e = rt.find(k => k.t == B.t)?.e || 'inout'; if (!b.on) return { p: a.p, w: 1 - smooth(0, .3, Ease[e](u)) }; if (!a.on) return { p: b.p, w: smooth(.5, 1, e == 'expo' ? u : Ease[e](u)) };
@@ -122,12 +131,21 @@ const Motion = (() => {
       const [w0, w1] = SPAN[e] || [0, 1], late = n % 3 ? .4 : 0, v = clamp((u - w0) / (w1 - w0 || 1e-6), 0, 1), k = clamp((v - late) / .6, 0, 1), p = mix(a.p, b.p, smooth(0, 1, k)); p[1] += sin(PI * k) * (d < .15 * s ? 0 : min(.8 * s, .12 * s + d * .22)); return { p, w: 1 };
     }
     // Fold the knee until the leg has the right length, then swing the whole leg so the hoof is on its spot
-    function reach(l, q, root, want, w) {
-      const o = fk(R, q, root), hip = add(o[l.up][0], rot(o[l.up][1], R.T[l.up][3])), knee = add(o[l.lo][0], rot(o[l.lo][1], R.T[l.lo][3])), tip = add(o[l.end][0], rot(o[l.end][1], l.tip)), to = mix(tip, want, w), v1 = sub(knee, hip), v2 = sub(tip, knee), a = len(v1), b = len(v2); if (a < .01 || b < .01) return;
+    function reach(l, q, root, want, w, tilt = 0) {
+      const o = fk(R, q, root), hip = add(o[l.up][0], rot(o[l.up][1], R.T[l.up][3])), knee = add(o[l.lo][0], rot(o[l.lo][1], R.T[l.lo][3])), sole = add(o[l.end][0], rot(o[l.end][1], l.tip)), u0 = o.LowerTorso[1], yl = hypot(u0[1], u0[3]) || 1, flat = l.last ? slerp(o[l.end][1], qm([0, u0[1] / yl, 0, u0[3] / yl], eul(tilt, 0, 0)), w) : null, tip = l.last ? add(o[l.lo][0], rot(o[l.lo][1], R.T[l.end][2])) : sole, to = l.last ? add(mix(sole, want, w), rot(flat, sub(R.T[l.end][3], l.tip))) : mix(sole, want, w), v1 = sub(knee, hip), v2 = sub(tip, knee), a = len(v1), b = len(v2); if (a < .01 || b < .01) return;
       const L = clamp(len(sub(to, hip)), abs(a - b) + .15 * s, (a + b) * .998), side = rot(o[l.up][1], l.side); let n = cross(v1, v2), now = acos(clamp(dot(unit(v1), unit(v2)), -1, 1)); if (len(n) < .06 * a * b) n = side; else if (dot(n, side) < 0) { n = mul(unit(n), -1); now = -now; } else n = unit(n); const need = acos(clamp((L * L - a * a - b * b) / (2 * a * b), -1, 1));
-      const bend = turnBy(n, clamp(need - now, -2, 2)), end = add(knee, rot(bend, v2)), swing = arc(unit(sub(end, hip)), unit(sub(to, hip))), g1 = qm(swing, o[l.up][1]), g2 = qm(swing, qm(bend, o[l.lo][1]));
-      q[l.up] = qm(inv(o[R.T[l.up][0]][1]), g1); q[l.lo] = qm(inv(g1), g2);
+      const bend = turnBy(n, clamp(need - now, -2.6, 2.6)), end = add(knee, rot(bend, v2)), swing = arc(unit(sub(end, hip)), unit(sub(to, hip))), g1 = qm(swing, o[l.up][1]), g2 = qm(swing, qm(bend, o[l.lo][1]));
+      q[l.up] = qm(inv(o[R.T[l.up][0]][1]), g1); q[l.lo] = qm(inv(g1), g2); if (flat) q[l.end] = qm(inv(g2), flat);
     }
+
+    // Where a paw is while the animal walks or runs. c: cycles done, dir: the way it goes, returns the spot, and how far the paw is tipped
+    function step4(l, g, c, dir, p, yaw) {
+      const x = (((c - g.ph[LEG4.findIndex(q => q[0] == l.up)]) % 1) + 1) % 1, half = g.st * l.size / 2, at = add(p, rot(yaw, l.rest)), on = x < g.duty, u = on ? x / g.duty : (x - g.duty) / (1 - g.duty), k = on ? 1 - 2 * u : -1 + 2 * smooth(0, 1, u * .92 + .04 * u); at[0] += dir[0] * half * k; at[2] += dir[2] * half * k;
+      at[1] = R.floor + (on ? 0 : sin(PI * u ** .8) * g.lift * l.size); return { p: at, w: 1, tilt: on ? -24 * smooth(.72, 1, u) + 9 * (1 - smooth(0, .14, u)) : -24 * (1 - smooth(0, .12, u)) - 34 * sin(PI * min(1, u * 1.5)) + 9 * smooth(.7, 1, u) };
+    }
+    const G0 = loop && four && plan != 'octopus' && /walk|run/.exec(opt.kind || '') ? GAIT[plan == 'bug' ? 'bug' : opt.kind] : null, turns = plan == 'bug' ? 2 : 1;
+    // Arms of an octopus and other limbs that ripple: each lifts outward, one after the other
+    const ripple = (q, c, on, go) => LEG4.forEach((L, n) => { const h = add(R.T[L[1]][2], R.T[L[0]][3], -1), d = unit([h[0], 0, h[2]]), ax = cross(d, [0, 1, 0]), x = c * TAU + [0, 2.2, 4.1, 5.6][n]; L.forEach((j, i) => { if (!R.T[j]) return; const lift = (i ? 0 : 9 * go) + sin(x - i * .9) * [9, 15, 24][i] * (.35 + .65 * go), sweep = i ? 0 : sin(x + 1.4) * 13 * go * (d[0] > 0 ? 1 : -1); q[j] = qm(q[j], qm(eul(0, sweep * on, 0), exp(mul(ax, lift * D * on)))); }); });
 
     // ---- body falls and landings: joints get a jolt, a lying body bounces
     const hits = []; for (let i = 1; i < stand.length; i++) { const A = stand[i - 1], B = stand[i], drop = A.root[1] - B.root[1]; if (drop > 1.6 * s && (B.lying || B.ground)) hits.push({ t: B.t, lying: B.lying, f: min(1, drop / (7 * s)) }); }
@@ -144,7 +162,7 @@ const Motion = (() => {
     // Hinges do not bend backwards when they overshoot
     const hinge = {}; for (const S of SIDES) { hinge[S + 'LowerArm'] = [min(0, ...tr[S + 'LowerArm'].map(k => k.x)), 400]; hinge[S + 'LowerLeg'] = [-400, max(0, ...tr[S + 'LowerLeg'].map(k => k.x))]; } const beast = !isHuman(actor); const snake = actor.model && typeof Models != 'undefined' ? Models.all[actor.model] : null, coil = snake?.m?.made == 'single' && snake.opt.type == 'single' && snake.opt.own !== false;
     const wave = f => loop ? max(1, Math.round(f * loop)) / loop : f, breath = wave(.29), shift = wave(.11), drift = wave(.19), out = Object.fromEntries([...J, 'root'].map(j => [j, []]));
-    let now = 0, busy = 1, way = 0, was = 0, gait = 0; const kick = hits.slice();
+    const heavyK = 1, lead = {}; let now = 0, busy = 1, way = 0, was = 0, gait = 0, pick = null; const kick = hits.slice();
     for (const t of T) {
       while (now < t - 1e-7) { const c = cuts.find(c => c > now + 1e-7 && c <= t + 1e-7), h = min(1 / 120, (c || t) - now); if (h > 1e-7) step(now, h); now += h; if (c && now >= c - 1e-6) { now = max(now, c); reset(c); } if (kick[0] && now >= kick[0].t) jolt(kick.shift()); }
       const q = {}; for (const j of J) q[j] = st[j].q; let p = st.root.p.slice(); if (!loop) p[1] = max(p[1], min(rootAt(t)[1], rootAt(t + .1)[1]) - .4 * s); for (const j in hinge) { const e = deg(q[j]), [a, b] = hinge[j]; if (abs(e[1]) < 60 && abs(e[2]) < 60 && (e[0] < a || e[0] > b) && abs(e[0]) < 90) q[j] = eul(clamp(e[0], a, b), e[1], e[2]); }
@@ -155,16 +173,33 @@ const Motion = (() => {
       turn('LowerTorso', leanX * .45, C * 1.6 * k, leanZ * .45 + (floor > .5 ? C * .9 * k : 0)); turn('UpperTorso', B * 2.1 * k + leanX * .55, -C * 1.1 * k + E * .8 * k, leanZ * .55 - C * .7 * k); turn('Head', -B * 1.1 * k - leanX * .6 + E * .9 * k, C * 2.4 * k + E * 1.2 * k, -leanZ * .5);
       if (!beast) for (const S of SIDES) { const m = S == 'Right' ? 1 : -1, x = sin(TAU * breath * t + ph - .7 - m * .25); turn(S + 'UpperArm', x * 1.3 * k + clamp(ha[2] * .1, -22, 22) * g * life, 0, m * (1.1 + B) * 1 * k); turn(S + 'LowerArm', max(0, 1 + x) * 1.6 * k, 0, 0); turn(S + 'Hand', sin(TAU * breath * t + ph - 1.4) * 2.2 * k, 0, 0); }
       const Pn = plans[i]; if (Pn?.run && S1) { const c = Pn.phase(t), on = smooth(0, 1, c) * smooth(0, 1, Pn.phase(1e9) - c) * Pn.run * life, sw = cos(PI * c) * (Pn.first == 'Right' ? 1 : -1); for (const S of SIDES) { const m = S == 'Right' ? 1 : -1; q[S + 'UpperArm'] = slerp(q[S + 'UpperArm'], eul(sw * m * 46, 0, m * 9), on * .75); q[S + 'LowerArm'] = slerp(q[S + 'LowerArm'], eul(78, 0, 0), on * .7); } turn('UpperTorso', -5 * on, sw * -9 * on, 0); turn('LowerTorso', 0, sw * 7 * on, 0); p[1] -= .1 * on * s; }
-      if (four) { const v = hypot(hv[0], hv[2]), n = find(rt, t), trip = [n - 1, n].some(i => rt[i] && rt[i + 1] && hypot(rt[i + 1].p[0] - rt[i].p[0], rt[i + 1].p[2] - rt[i].p[2]) > 3 * s) ? 1 : 0, on = smooth(2, 11, v) * (1 - smooth(32, 48, v)) * life * trip; way += v * (t - was); was = t; gait = on; if (on > .01) { const g = way * TAU / 9.5; for (const S of SIDES) { const m = S == 'Right' ? .35 : -.35, a = sin(g + m), b = sin(g + 2.5 + m); turn(S + 'UpperArm', a * 34 * on, 0, 0); turn(S + 'LowerArm', -max(0, cos(g + m)) * 52 * on, 0, 0); turn(S + 'UpperLeg', b * 34 * on, 0, 0); turn(S + 'LowerLeg', -max(0, cos(g + 2.5 + m)) * 48 * on, 0, 0); } turn('LowerTorso', sin(g + .8) * 5 * on, 0, 0); turn('Head', -sin(g + .8) * 6 * on, 0, 0); p[1] += (.18 + sin(g + 2) * .2) * on * s; } } // four legs gallop
+      let stepG = G0, cyc = loop ? t / loop * turns : 0, dir = [0, 0, -1]; const own6 = {}, lead6 = (j, x, y, z) => { const o = own6[j] ||= [0, 0, 0]; o[0] += x; o[1] += y; o[2] += z; };
+      if (loop) gait = G0 ? 1 : 0;
+      else if (beast) { // going somewhere: steps match the ground that is covered
+        const v = hypot(hv[0], hv[2]), n = find(rt, t), trip = [n - 1, n].some(i => rt[i] && rt[i + 1] && abs(rt[i + 1].p[1] - rt[i].p[1]) < 1.5 * s && hypot(rt[i + 1].p[0] - rt[i].p[0], rt[i + 1].p[2] - rt[i].p[2]) > 2.5 * s) ? 1 : 0, size = kin[0]?.size || 2 * s, g = plan == 'bug' ? GAIT.bug : v * s > size * 5 / heavyK ? GAIT.run : GAIT.walk; if (!pick || gait < .02) pick = g; gait = smooth(.8, 4, v) * trip * life; way += v * s * (t - was) / (pick.st * size / pick.duty) * (v * s > 40 * s ? .55 : 1); was = t; cyc = way; stepG = four && plan != 'octopus' ? pick : null; if (v > .1) dir = unit(hv);
+      }
+      if (stepG && gait > .01) { // the body over walking legs: hips and shoulders drop and turn with the legs they carry, the head stays level and nods
+        const g = stepG, a = cyc * TAU, on = gait, size = kin[0].size, mid = f => a - TAU * (f + g.duty + (1 - g.duty) / 2), hr = -g.roll * cos(mid(g.ph[2])), cr = -g.roll * .8 * cos(mid(g.ph[0])), hy = g.yaw * cos(a - TAU * g.ph[2]), cy = g.yaw * cos(a - TAU * g.ph[0]), run = g == GAIT.run, up = run ? cos(a - TAU * .84) : -cos(2 * a - .9), pit = run ? sin(a - TAU * .84) : sin(2 * a);
+        for (const L of LEG4) if (kin.some(l => l.up == L[0])) L.forEach((j, i) => q[j] = slerp(q[j], i == 1 ? eul(L[0].includes('Arm') ? 10 : -10, 0, 0) : I, on)); turn('LowerTorso', -g.pitch * pit * on, hy * on, hr * on); turn('UpperTorso', g.pitch * (run ? 1.1 * sin(a - .4) : .6 * pit) * on, (cy - hy) * on, (cr - hr) * on); turn('Head', (-g.nod * (run ? sin(a - TAU * .72) * .8 : sin(2 * a - 1.1)) + (run ? 2 : -2)) * on, -cy * .8 * on, -cr * .8 * on);
+        p[1] += (g.bob * up - g.low + (run ? .1 : 0)) * size * on; if (loop) p[0] += sin(a - TAU * g.ph[2] - 1.9) * .035 * size;
+        for (const l of [1, 2, 3]) lead6('Tail' + l, (run ? -10 : -3) * on + sin((run ? 1 : 2) * a - l * .8) * (run ? 7 : 2.5) * on, sin(a - 1 - l * .75) * (3 + 2.5 * l) * on, 0); if (run) lead6('Jaw', -(6 + 5 * sin(a)) * on, 0, 0);
+        if (plan == 'bug') for (const S of SIDES) if (!kin.some(l => l.up == S + 'UpperArm')) { const m = S == 'Right' ? 1 : -1; turn(S + 'UpperArm', sin(a * .5 + m) * 5 * on, m * sin(a * .5 + m * .8) * 8 * on, 0); turn(S + 'LowerArm', 0, m * sin(a * .5 + 1) * 10 * on, 0); }
+      }
+      if (plan == 'octopus' && four) { const go = loop ? +/walk|run/.test(opt.kind || '') : gait, a = cyc * TAU; ripple(q, loop ? t / loop : t * .55 + way * .5, loop ? 1 : max(gait, k), go); p[1] += (.18 + .2 * sin(2 * a)) * go * s; turn('UpperTorso', (-5 + 4 * sin(2 * a - .6)) * go, 0, sin(a) * 4 * go); turn('Head', -5 * sin(2 * a - 1.4) * go, 0, -sin(a) * 5 * go); }
+      if (loop && /fish|serpent/.test(plan)) p[1] = 0;
+      if (plan == 'fish') { // the whole body is one wave that grows towards the tail; it hangs in the air as if in water
+        const go = loop ? (/walk|run/.test(opt.kind || '') ? 1 : 0) : gait, f = wave(go ? 1.1 : .5), a = TAU * (loop ? f * t : f * t + way * .6), A = .4 + .6 * go; q.LowerTorso = qm(q.LowerTorso, slerp(I, q.UpperTorso, .75)); q.UpperTorso = slerp(I, q.UpperTorso, .25);
+        const alive = smooth(.25, .8, rot(q.LowerTorso, [0, 1, 0])[1]); turn('LowerTorso', 2 * sin(a * .5) * (loop ? 0 : 1) * alive, 7 * sin(a) * A * alive, 3 * sin(a - .5) * A * alive); turn('UpperTorso', 0, -9 * sin(a + .4) * A * alive, 0); turn('Head', 0, -4 * sin(a + .9) * A * alive, 0); [1, 2, 3].forEach(l => lead6('Tail' + l, 0, sin(a - .5 - l * .75) * (6 + 6 * l) * A * alive, 0)); for (const S of SIDES) lead6(S + 'Wing', 0, 0, (S == 'Right' ? 1 : -1) * (6 + 14 * sin(a * (loop ? 1 : .5) - .8)) * alive); p[1] += (.95 + .16 * sin(TAU * wave(.4) * t + ph)) * s * alive; }
+      if (plan == 'serpent') { const go = loop ? (/walk|run/.test(opt.kind || '') ? 1 : 0) : gait, a = TAU * (loop ? t / loop : t * .4 + way * .6), A = .3 * k + go; p[0] += sin(a) * .22 * s * go; turn('LowerTorso', 0, sin(a + .9) * 11 * go, 0); turn('UpperTorso', (-5 + 3 * sin(2 * a)) * go, -sin(a + .4) * 9 * A, sin(a) * 9 * A); turn('Head', (4 - 3 * sin(2 * a - .6)) * go, sin(a - .4) * 5 * A, -sin(a) * 10 * A); [1, 2, 3].forEach(l => lead6('Tail' + l, 0, sin(a - l * .9) * (7 + 5 * l) * A, 0)); }
       if (!beast && S0 && floor < .6 && flat < .6) { const fly = (1 - floor) * (1 - flat) * min(1, len(st.root.v) / (26 * s) + .12) * life; for (const S of SIDES) { const m = S == 'Right' ? 1 : 0; turn(S + 'UpperArm', sin(t * 13 + m * 2.4 + ph) * 13 * fly, 0, cos(t * 11 + m * 1.7) * 10 * fly); turn(S + 'UpperLeg', sin(t * 10.5 + m * 3 + ph) * 12 * fly, 0, 0); turn(S + 'LowerLeg', -(1 + sin(t * 12 + m * 2.2)) * 8 * fly, 0, 0); } }
       if (floor > .02 && !beast) { p[1] += (B - 1) * .035 * k * s * floor; p[0] += C * .07 * k * s * floor; p[2] += E * .03 * k * s * floor; } p[1] += bounce(t);
       // walking on the spot: the body rises over the standing leg and rolls from side to side
-      if (loop && /walk/.test(opt.kind || '')) { const c = cos(TAU * 2 * t / loop), z = sin(TAU * t / loop); p[1] -= (.5 + .5 * c) * .16 * s; turn('LowerTorso', 0, 0, z * (four ? 2.5 : 4)); turn('UpperTorso', c * 1.6, 0, z * (four ? 1.5 : 3)); turn('Head', -c * 2.2, 0, -z * (four ? 2 : 5)); }
+      if (loop && !G0 && !['octopus', 'fish', 'serpent'].includes(plan) && /walk/.test(opt.kind || '')) { const c = cos(TAU * 2 * t / loop), z = sin(TAU * t / loop); p[1] -= (.5 + .5 * c) * .16 * s; turn('LowerTorso', 0, 0, z * (four ? 2.5 : 4)); turn('UpperTorso', c * 1.6, 0, z * (four ? 1.5 : 3)); turn('Head', -c * 2.2, 0, -z * (four ? 2 : 5)); }
       if (four) { const o = fk(R, q, p), lie = 1 - smooth(.25, .75, abs(rot(o.LowerTorso[1], [0, 1, 0])[1])); if (lie > 0) p[1] += (R.floor - lowest(R, o, ['LowerTorso', 'UpperTorso']) - .15 * s) * lie; } // a body on its side rests on its side
       if (four && stand4.length) {
-        const f = kin.map((l, n) => { const F = pawAt(n, t); if (F) F.w *= 1 - gait; return F; }), hold = f.filter(F => F && F.w > .5);
+        const soft = plan == 'octopus' && loop, tp = [p[0], p[1], p[2]], y4 = q.LowerTorso, yn = hypot(y4[1], y4[3]) || 1, yaw4 = [0, y4[1] / yn, 0, y4[3] / yn], f = kin.map((l, n) => { let F = soft ? null : pawAt(n, t); if (stepG && gait > .01) { const H = step4(l, stepG, cyc, dir, tp, loop ? I : yaw4); F = F && gait < .99 ? { p: mix(F.p, H.p, gait), w: F.w + (1 - F.w) * gait, tilt: H.tilt * gait } : { ...H, w: gait }; } else if (F && gait) F.w *= 1 - gait; return F; }), hold = gait > .5 ? [] : f.filter(F => F && F.w > .5);
         if (hold.length) { const o = fk(R, q, p); let drop = 0; f.forEach((F, n) => { if (!F || F.w < .5) return; const l = kin[n], hip = add(o[l.up][0], rot(o[l.up][1], R.T[l.up][3])), k = add(o[l.lo][0], rot(o[l.lo][1], R.T[l.lo][3])), e = add(o[l.end][0], rot(o[l.end][1], l.tip)), r = (len(sub(k, hip)) + len(sub(e, k))) * .985, h = hypot(F.p[0] - hip[0], F.p[2] - hip[2]); drop = max(drop, (hip[1] - F.p[1] - sqrt(max(.2, r * r - h * h))) * F.w); }); p[1] -= min(drop, .6 * s); }
-        f.forEach((F, n) => { if (F && F.w > .001) reach(kin[n], q, p, F.p, F.w); });
+        f.forEach((F, n) => { if (F && F.w > .001) reach(kin[n], q, p, F.p, F.w, F.tilt); });
         for (const l of kin) { const o = fk(R, q, p), e = add(o[l.end][0], rot(o[l.end][1], l.tip)); if (e[1] < R.floor - .03 * s && rot(o.LowerTorso[1], [0, 1, 0])[1] > .5) reach(l, q, p, [e[0], R.floor, e[2]], 1); }
         { const o = fk(R, q, p); if (rot(o.LowerTorso[1], [0, 1, 0])[1] > .5) p[1] += max(0, R.floor - min(...kin.map(l => add(o[l.end][0], rot(o[l.end][1], l.tip))[1]))); } // legs folded as far as they go
       }
@@ -179,16 +214,16 @@ const Motion = (() => {
         // nothing goes through the floor
         const all = R.r6 ? ['Torso', 'Head', 'Right Arm', 'Left Arm'] : ['LowerTorso', 'UpperTorso', 'Head', 'RightLowerArm', 'LeftLowerArm', 'RightHand', 'LeftHand'], free = f.every(z => !z || z.w < .5); if (free && !actor.model) { const y = lowest(R, fk(R, q, p), [...all, ...SIDES.flatMap(leg)]); if (y < R.floor) p[1] += R.floor - y; }
       }
-      for (const j of J) out[j].push(q[j]); out.root.push(p);
+      for (const j of J) out[j].push(q[j]); out.root.push(p); for (const j in Core.EXTRA) { const o = own6[j] || [0, 0, 0], K = raw[j]; let e = [0, 0, 0]; if (K) { const tw = loop ? wrap(t) : t, i = clamp(find(K.map(k => ({ t: k[0] })), tw), 0, K.length - 1), a = K[i], z = K[i + 1]; e = z ? mix(a.slice(1, 4), z.slice(1, 4), Ease[z[4]](clamp((tw - a[0]) / (z[0] - a[0]), 0, 1))) : a.slice(1, 4); } (lead[j] ||= []).push(add(e, o)); }
     }
     // ---- drop the frames that a straight line between their neighbours already gives
     const thin = (V, err, tol) => { const keep = new Set([0, V.length - 1]), go = (a, b) => { let w = 0, m = -1; for (let i = a + 1; i < b; i++) { const e = err(V[a], V[b], (T[i] - T[a]) / (T[b] - T[a]), V[i]); if (e > w) { w = e; m = i; } } if (w > tol) { keep.add(m); go(a, m); go(m, b); } }; go(0, V.length - 1); return [...keep].sort((a, b) => a - b); }, res = {};
-    const own = typeof Rig != 'undefined' && Rig.custom[Rig.key(actor)], add6 = own ? Object.keys(Core.EXTRA).filter(n => own[n]) : []; Object.assign(out, follow(add6, out, T, loop, s, ph, wave)); if (loop) for (const j in out) out[j][out[j].length - 1] = out[j][0];
+    const own = typeof Rig != 'undefined' && Rig.custom[Rig.key(actor)], add6 = own ? Object.keys(Core.EXTRA).filter(n => own[n]) : []; Object.assign(out, follow(add6, out, T, loop, s, ph, wave, lead)); if (loop) for (const j in out) out[j][out[j].length - 1] = out[j][0];
     for (const j of [...names, ...add6]) { const V = out[j]; res[j] = thin(V, (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(V[i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']); } for (const j of J) if (!res[j] && /Leg|Foot|Torso|Arm/.test(j) && (R.legs || four)) res[j] = thin(out[j], (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(out[j][i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']);
     res.root = thin(out.root, (a, b, k, v) => len(sub(mix(a, b, k), v)), .012 * s).map(i => [R3(T[i]), ...out.root[i].map(R3), 'linear']); return res;
   }
   // Jaw, wings and tail follow the body: they lag behind it, swing on, and keep a little life of their own
-  function follow(names, out, T, loop, s, ph, wave) {
+  function follow(names, out, T, loop, s, ph, wave, lead = {}) {
     const res = Object.fromEntries(names.map(n => [n, []])), S = Object.fromEntries(names.map(n => [n, [[0, 0], [0, 0], [0, 0]]])), P = out.root, soft = { yaw: 0, vy: 0, v: 0, act: 0 };
     for (let pass = loop ? 0 : 1; pass < 2; pass++) T.forEach((t, i) => {
       const a = i ? i - 1 : loop ? T.length - 2 : 0, b = i ? i : loop ? T.length - 1 : 0, h = max(1e-3, T[b] - T[a]), hips = out.LowerTorso, chest = out.UpperTorso, rate = q => a == b ? [0, 0, 0] : mul(log(qm(q[b], inv(q[a]))), 1 / h), w = rate(hips), c = rate(chest), n = rate(out.Head), d = a == b ? [0, 0, 0] : mul(sub(P[b], P[a]), 1 / h / s), k = 1 - Math.exp(-h * 14);
@@ -196,7 +231,7 @@ const Motion = (() => {
       const up = smooth(.35, .8, abs(rot(hips[i], [0, 1, 0])[1])), air = smooth(.7, 2.4, P[i][1] / s) * up, look = deg(out.Head[i])[0] + deg(chest[i])[0] * .6, W = f => sin(TAU * wave(f) * t + ph), aim = {
         Jaw: [-clamp((2.5 + 2 * W(.29)) * up + smooth(9, 32, look) * 25 + min(13, soft.act * 1.5), 0, 34), 0, 0],
         Wing: [0, -clamp(soft.v * 1.1, 0, 30), (W(.36) * 6 + clamp(-soft.vy * 4.5, -34, 34) + W(2.4) * 30 * air + min(16, soft.act * 2.2)) * up - 30 * (1 - up)] };
-      for (const j of names) { const l = +j[4] - 1, wing = /Wing/.test(j), m = j[0] == 'L' ? -1 : 1, g = /Tail/.test(j) ? [(3 * sin(TAU * wave(.29) * t + ph - l * .7) + clamp(soft.vy * 3.4, -22, 22)) * up, sin(TAU * wave(.42) * t + ph - l * .9) * (6 + 3 * l) * up - clamp(soft.yaw * 7, -34, 34), 0] : wing ? [0, aim.Wing[1] * m, aim.Wing[2] * m] : aim.Jaw, f = TAU * (/Tail/.test(j) ? 2.1 - l * .4 : wing ? 4.5 : 5), z = /Tail/.test(j) ? .42 : .75, st = S[j], N = max(1, Math.ceil(h * 120)); if (i || pass) for (let q = 0; q < N && a != b; q++) st.forEach((x, e) => { x[1] += (f * f * (g[e] - x[0]) - 2 * z * f * x[1]) * h / N; x[0] += x[1] * h / N; }); if (pass) res[j].push(eul(...st.map((x, e) => j == 'Jaw' && !e ? clamp(x[0], -38, 0) : x[0]))); }
+      for (const j of names) { const l = +j[4] - 1, wing = /Wing/.test(j), m = j[0] == 'L' ? -1 : 1, g = /Tail/.test(j) ? [(3 * sin(TAU * wave(.29) * t + ph - l * .7) + clamp(soft.vy * 3.4, -22, 22)) * up, sin(TAU * wave(.42) * t + ph - l * .9) * (6 + 3 * l) * up - clamp(soft.yaw * 7, -34, 34), 0] : wing ? [0, aim.Wing[1] * m, aim.Wing[2] * m] : aim.Jaw, f = TAU * (/Tail/.test(j) ? 2.1 - l * .4 : wing ? 4.5 : 5), z = /Tail/.test(j) ? .42 : .75, st = S[j], N = max(1, Math.ceil(h * 120)); if (i || pass) for (let q = 0; q < N && a != b; q++) st.forEach((x, e) => { x[1] += (f * f * (g[e] - x[0]) - 2 * z * f * x[1]) * h / N; x[0] += x[1] * h / N; }); if (pass) { const L = lead[j]?.[i] || [0, 0, 0]; res[j].push(eul(...st.map((x, e) => j == 'Jaw' && !e ? clamp(x[0] * (L[0] < -4 ? .35 : 1) + L[0], -46, 0) : x[0] + L[e]))); } }
     }); return res;
   }
   // Scenes are recompiled on every edit, so remember what was baked

@@ -1,4 +1,4 @@
-// node test/creature.js <outdir> [name filter]  Low-poly creatures: build, bake, import, extra bones (jaw, wings, tail) in both rigs, motion, export. Pictures go to outdir.
+// node test/creature.js <outdir> [name filter]  Creatures: build, bake, import, extra bones (jaw, wings, tail) in both rigs, motion, export. Pictures go to outdir.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), assert = require('assert');
 (async () => {
   const out = path.resolve(process.argv[2]), only = new RegExp(process.argv[3] || '.'); fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=swiftshader'] }), errs = [], c = await b.newContext({ viewport: { width: 1440, height: 860 } }); await c.route(/^https?:/, r => r.abort());

@@ -70,7 +70,7 @@ RunService.Stepped:Connect(function(_, dt)
 			Runtime.fade(boss, 0.22)
 			doing = track
 		end
-		if walking and (track.pace or 0) > 0 then clock += dt * (math.clamp(speed / track.pace, 0.6, 2) - 1) end
+		if walking and (track.pace or 0) > 0 then clock += dt * (math.clamp(speed / track.pace, 0.6, 2.6) - 1) end
 		Runtime.poseRig(rig, track.anim, clock % track.dur)
 	end
 	local humanoid = boss:FindFirstChildOfClass("Humanoid")

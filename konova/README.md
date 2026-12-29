@@ -55,11 +55,13 @@ Attacks are staged (gather, strain, strike, follow through, recover) for people,
 
 ## 3D models
 
-**Low-poly creatures** (default style, `js/creature.js`): chunky, faceted models with stud texture, angry or cute faces, fangs, horns, armour, gems, wings and tails, 3,000 to 7,000 triangles each. Claude writes a short recipe, looks at pictures of the result and corrects it. Without Claude the words themselves choose the animal, element and extras. Twelve ready-made ones are on the page. Plans: four-legged beast, upright brute, coiled serpent, prop.
+**Creatures** (default style, `js/creature.js` on top of `js/flesh.js`): soft rounded bodies with a painted, knitted-looking texture, illustrated eyes, and crisp hard details (gold trim, horns, gems, armour, layered fur, wings), 12,000 to 30,000 triangles each. Claude writes a short recipe, looks at pictures of the result and corrects it. Without Claude the words themselves choose the animal, element and extras. Twenty-four ready-made ones are on the page. Plans: four-legged beast, upright brute, coiled serpent, fish, bird, bug, octopus, prop.
+
+Every plan moves its own way (`js/motion.js`): four-beat walk and gallop, alternating bug legs, rippling arms, swimming, slithering. Human poses used on an animal are translated to the moment they stand for (a punch becomes a bite). Attacks can key `Jaw`, wings and tail.
 
 Each creature comes rigged: the 15 R15 parts (or 6 for R6) plus `Jaw`, `RightWing`, `LeftWing`, `Tail1`-`Tail3` where it has them, with exact joints saved in the .glb. Imported models get the same extra bones when their skeleton has bones named jaw, wing or tail. The motion engine moves them by itself: the mouth opens on strong moves, wings flap in the air and trail behind, tails sway and swing on. The Studio plugin rigs these parts too and fills in limbs a snake does not have. Files exported before this need exporting again, and the plugin needs reinstalling.
 
-**Smooth** style runs the Meshwright engine (`js/meshwright.js`, ported to plain scripts). Describe a model or add a picture, start from clay, or open a ready-made one. Sculpt with brushes (grab, build up, dig, smooth, flatten, pinch, crease, paint), change colours, then use it as a character, enemy or boss. It is baked to one mesh with one 2048 texture. Roblox takes at most 20,000 triangles per mesh; the rig splits a character into parts, so most models fit. For a one-piece import, pick the Light detail.
+**Free form** style runs the Meshwright engine (`js/meshwright.js`, ported to plain scripts). Describe a model or add a picture, start from clay, or open a ready-made one. Sculpt with brushes (grab, build up, dig, smooth, flatten, pinch, crease, paint), change colours, then use it as a character, enemy or boss. It is baked to one mesh with one 2048 texture. Roblox takes at most 20,000 triangles per mesh; the rig splits a character into parts, so most models fit. For a one-piece import, pick the Light detail.
 
 ## Pictures and game UI
 
@@ -84,7 +86,8 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/skin.js`, `js/powers.js` | Skeleton guess, joint weights, bending; power ideas |
 | `js/view.js`, `js/rig.js` | Preview and joint maths |
 | `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh import and splitting, `.rbxmx` writer |
-| `js/creature.js` | Low-poly creature builder, ready-made creatures, recipe guide for Claude. `test/creature.js` checks them, `test/tiles.js` draws their buttons |
+| `js/flesh.js` | Smooth bodies from blended shapes, painted texture atlas, eyes |
+| `js/creature.js` | Creature builder, ready-made creatures, recipe guide for Claude. `test/creature.js` checks them, `test/tiles.js` draws their buttons |
 | `js/meshwright.js`, `js/clay.js`, `js/forge.js` | Model engine; triangle reduction, brushes and texture bake; the Model page |
 | `js/shots.js`, `js/uikit.js` | Pictures page, Game UI page and its `.rbxmx` writer |
 | `js/shapes.js`, `js/textures.js` | 3D effect meshes and baked fire, smoke and water sheets |
