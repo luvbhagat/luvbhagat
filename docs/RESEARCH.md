@@ -85,6 +85,13 @@ With 16 clips, one clip moves a score by 6 points. Weak spots: shape from a refe
 44-word grammar as the training data, so this shows the method works; it says nothing about photoreal quality. Raw numbers:
 [eval-nano.json](eval-nano.json) and [eval-nano-fast.json](eval-nano-fast.json).
 
+## The open-weights engine, checked on real weights
+
+FastWan 2.2 5B ran through `backends/wan.py` on the same 4-core CPU, with no GPU. A 1280x704, 2-second text-to-video clip took 23 minutes and
+came out photoreal, with one visible flaw (a band across the fox's hips). A 416x224, 1-second clip took 79 seconds and looks crude, because the
+model was trained for 720p. Image-to-video kept the subject and scene of its start frame. The non-distilled sampler and the LoRA trainer were
+tested only with tiny random networks of the same classes. GPU speed was not measured.
+
 ## Open weights worth building on
 
 | Model | Size | Licence | Notes |
