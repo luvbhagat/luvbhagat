@@ -43,6 +43,11 @@ def build_cache(vae, src, n, dev, chunk=16):
     return {k: torch.cat(v) for k, v in out.items()}, caps, rcaps
 
 
+def adam_only(model):
+    """Embeddings, modulation and output layers: everything outside the transformer blocks."""
+    return [p for n, p in model.named_parameters() if not n.startswith("dit.blocks.")]
+
+
 def condition_mask(b, t, g=None):
     """Which latent frames are given clean. 60% none, 18% first, 8% first+last, 9% prefix, 5% last."""
     m, r = torch.zeros(b, t), torch.rand(b, generator=g)
@@ -94,10 +99,7 @@ def main():
         write_config(a.out, a.preset, vocab, shift)
         print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f}M parameters, {N} clips cached, shift {shift:.2f}", flush=True)
     net = wrap(model, world_size, dev)
-    dit = model.dit
-    keep = [*model.text.parameters(), *(q for m in (dit.v_in, dit.a_in, dit.x_in, dit.t_v, dit.t_a, dit.ada_v, dit.ada_x, dit.ada_a, dit.v_final,
-                                                    dit.a_final, dit.v_out, dit.a_out) for q in m.parameters())]
-    opt = Muon(model.parameters(), a.lr, adam_lr=a.lr / 5, skip=keep)
+    opt = Muon(model.parameters(), a.lr, adam_lr=a.lr / 5, skip=adam_only(model))
     ema, log, t0 = EMA(model, 0.9995 if a.steps > 20000 else 0.998), Log(f"{a.out}/dit.log.jsonl"), time.time()
     model.train()
     for step in range(1, a.steps + 1):

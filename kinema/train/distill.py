@@ -17,7 +17,8 @@ from ..data.source import make_source
 from ..model.flow import add_noise, guided_velocity, schedule
 from ..model.pipeline import Denoiser, Kinema, frame_shots, save
 from .common import EMA, Log, cosine_lr
-from .dit import build_cache, condition_mask
+from .dit import adam_only, build_cache, condition_mask
+from .muon import Muon
 
 
 def main():
@@ -30,7 +31,7 @@ def main():
     p.add_argument("--steps", type=int, default=800)
     p.add_argument("--batch", type=int, default=12)
     p.add_argument("--cache", type=int, default=2048)
-    p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--lr", type=float, default=2e-3)
     p.add_argument("--minutes", type=float, default=0)
     a = p.parse_args()
     k = Kinema(a.ckpt)
@@ -41,14 +42,13 @@ def main():
     T, fshot = data["z"].shape[2], frame_shots(data["cut"], src.frames)
     student = Denoiser(k.net.dit.cfg, _text_cfg(k), k.cfg["vocab"]).to(dev)
     student.load_state_dict(teacher.state_dict())
-    opt = torch.optim.AdamW(student.parameters(), a.lr, betas=(0.9, 0.99), weight_decay=0.01)
+    opt = Muon(student.parameters(), a.lr, adam_lr=a.lr / 10, skip=adam_only(student))
     ema, log, t0 = EMA(student, 0.99), Log(f"{a.ckpt}/distill.log.jsonl", 25), time.time()
     knots = schedule(a.sigmas, k.cfg["shift"], dev)
     ok = data["ref_ok"].nonzero()[:, 0]
     for step in range(1, a.steps + 1):
         frac = max(step / a.steps, (time.time() - t0) / 60 / a.minutes if a.minutes else 0)
-        for g in opt.param_groups:
-            g["lr"] = cosine_lr(max(min(step, 50) * 4, int(frac * a.steps)) if step < 50 else max(200, int(frac * a.steps)), a.steps + 200, a.lr)
+        opt.scale_lr(cosine_lr(max(min(step, 20), int(frac * a.steps)), a.steps, 1.0, warmup=20))
         use_ref = len(ok) > 0 and torch.rand(()) < 0.2
         i = ok[torch.randint(len(ok), (a.batch,))] if use_ref else torch.randint(len(caps), (a.batch,))
         z0, a0 = data["z"][i].float().to(dev), data["a"][i].float().to(dev)
