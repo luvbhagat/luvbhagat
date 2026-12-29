@@ -177,9 +177,12 @@ local function fight()
 		boss:SetAttribute("Moving", false)
 		if distance > a.far then continue end -- they outran it: think again
 		for _ = 1, 40 do
-			if not alive or not target.Parent or face(target, RunService.Heartbeat:Wait()) < 0.08 then break end
+			local off = if alive and target.Parent then face(target, RunService.Heartbeat:Wait()) else 0
+			if off < 0.08 then break end
+			boss:SetAttribute("Moving", off > 0.3) -- turn with steps, not like a statue
 			place()
 		end
+		boss:SetAttribute("Moving", false)
 		place()
 		if alive then attack(a) end
 		if alive then task.wait(Config.Cooldown * (if enraged then 0.4 else 1)) end

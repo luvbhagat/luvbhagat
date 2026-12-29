@@ -9,3 +9,23 @@ for (const rig of ['R15', 'R6']) for (const scale of [.5, 1, 3]) for (const pose
 for (const t of ['human', 'beast', 'single']) for (const [n, k] of Object.entries(Boss.LOOP(t))) { const s = Core.clean({ dur: k[k.length - 1].t, actors: [{ id: 'A' }], anim: { A: k } }), a = s.actors[0], tr = Core.compile(s, { loop: true }).anim.A, x = Rig.fk(a, tr, 0), y = Rig.fk(a, tr, s.dur - .001); for (const p in x) assert(at(x, p).distanceTo(at(y, p)) < .06, `${t} ${n} loop jumps at ${p}`); }
 const ex = Core.clean({ actors: [{ id: 'A', motion: 'exact' }], anim: { A: [{ t: 0, pose: 'idle' }, { t: 1, pose: 'punch', ease: 'expo' }] } }), ce = Core.compile(ex); assert.deepEqual(ce.anim.A, ce.raw.A, 'exact keeps the keys');
 const t0 = Date.now(); Motion.bake({ id: 'Z', rig: 'R15' }, ce.raw.A, 60); console.log(`MOTION PASS  feet slide ${was.toFixed(0)} -> ${now.toFixed(0)} studs, 60 s baked in ${Date.now() - t0} ms`);
+
+// ---- boss attacks, on two legs and on four
+{
+  Object.assign(global, A); const Boss = global.Boss = require(r + 'boss.js'), M = require(r + 'motion.js');
+  const box = (p, z, c0, c1) => [p, z, c0, c1, 'j', 'x'], T = { HumanoidRootPart: [null, [2, 2, 1]], LowerTorso: box('HumanoidRootPart', [1.6, 1.6, 2.4], [0, 0, 1], [0, 0, 0]), UpperTorso: box('LowerTorso', [1.6, 1.6, 2.4], [0, 0, -1.2], [0, 0, 1.2]), Head: box('UpperTorso', [1, 1, 1.2], [0, .6, -1.2], [0, 0, .6]) };
+  for (const [S, x] of [['Right', .7], ['Left', -.7]]) for (const [a, b, c, p, z] of [['UpperArm', 'LowerArm', 'Hand', 'UpperTorso', -.8], ['UpperLeg', 'LowerLeg', 'Foot', 'LowerTorso', .8]]) { T[S + a] = box(p, [.5, 1.3, .5], [x, -.5, z], [0, .6, 0]); T[S + b] = box(S + a, [.4, 1.2, .4], [0, -.6, 0], [0, .55, .1]); T[S + c] = box(S + b, [.4, .3, .5], [0, -.55, 0], [0, .1, 0]); }
+  global.Models = { all: { dog: { opt: { type: 'beast' } } } }; Rig.custom['dog|R15'] = T;
+  let worst = 0;
+  for (const model of [undefined, 'dog']) {
+    const b = Boss.make(); if (model) Boss.setBody(b, { rig: 'R15', scale: 2, model }); assert.equal(Boss.bodyType(b), model ? 'beast' : 'human');
+    const tips = model ? ['RightHand', 'LeftHand', 'RightFoot', 'LeftFoot'] : ['RightFoot', 'LeftFoot'], rest = Rig.fk({ ...b.body, id: 'A', pos: [0, 0, 0], yaw: 0 }, {}, 0), y0 = at(rest, tips[0]).y / b.body.scale;
+    for (const kind in Boss.KIT) {
+      const s = Boss.attack(b, kind), A = s.actors[0], C = Core.compile(s), sc = A.scale; let down = 0, slide = 0, was = null; const N = Math.round(s.dur * 60);
+      for (let i = 0; i <= N; i++) { const o = Rig.fk(A, C.anim.A, i / 60), P = tips.map(n => at(o, n).toArray()); if (Math.min(...P.map(p => p[1])) < .5 * sc) down++; for (const p of P) assert(p[1] > -.25 * sc, `${model || 'human'} ${kind}: a foot is ${p[1].toFixed(2)} at ${(i / 60).toFixed(2)}`); if (was && kind != 'charge') P.forEach((p, n) => { if (p[1] < (y0 + .12) * sc && was[n][1] < (y0 + .12) * sc) slide += Math.hypot(p[0] - was[n][0], p[2] - was[n][2]) / sc; }); was = P; }
+      assert(down > N * .6, `${model || 'human'} ${kind} hangs in the air`); worst = Math.max(worst, slide); assert(slide < (model ? 6 : 2.5), `${model || 'human'} ${kind} slides ${slide.toFixed(2)}`);
+    }
+    const loop = Boss.LOOP(Boss.bodyType(b)).walk, W = Core.compile(Core.clean({ actors: [{ ...b.body, id: 'A' }], anim: { A: loop } }), { loop: true, kind: 'walk' }), v = M.pace({ ...b.body, id: 'A' }, W.anim.A, loop[loop.length - 1].t); assert(v > 3 && v < 40, 'walk speed ' + v); console.log(model || 'human', 'walks at', v, 'studs/s, worst slide in an attack', worst.toFixed(2));
+  }
+  delete Rig.custom['dog|R15'];
+}

@@ -57,6 +57,7 @@ function wrap(i)
 		if k == "Position" and i:IsA("BasePart") then return i.CFrame.Position end
 		if k == "AbsoluteSize" then return roblox.Vector2.new(1920, 1080) end
 		if k == "Health" and i.ClassName == "Humanoid" then return 100 end
+		if k == "Transform" then return CF.new() end
 		if k == "Attachment0" or k == "Value" and i.ClassName == "ObjectValue" then return nil end
 		local ok, v = pcall(function() return i[k] end)
 		if ok then return if typeof(v) == "Instance" then wrap(v) else v end
@@ -118,7 +119,8 @@ local k = wrap(kit)
 local hits, seen, wins, angry, low = 0, {}, 0, false, math.huge
 task.spawn(run, k.BossServer)
 task.spawn(run, k.BossClient)
-state[real[k.BossEvent]].OnClientEvent:Connect(function(kind, id) seen[id] = (seen[id] or 0) + 1 end)
+local started, arms, snaps, blends = false, {}, 0, 0
+state[real[k.BossEvent]].OnClientEvent:Connect(function(kind, id) seen[id], started = (seen[id] or 0) + 1, kind == "attack" end)
 state[real[k.Defeated]].Event:Connect(function() wins += 1 end)
 state[hum].HealthChanged:Connect(function(h) if h < 1000 then hits += 1; wrap(hum).Health = 1000 end end)
 local dt, before, peak = 1 / 20, #kit:GetDescendants(), 0
@@ -135,6 +137,18 @@ for frame = 1, 20 * 130 do
 		low = math.min(low, (p - root.CFrame.Position).Magnitude)
 		check(math.abs(p.Y - boss.GroundOffset.Value) < 0.5, "boss stands on the ground, y=" .. p.Y)
 		if boss:GetAttribute("Enraged") then angry = true end
+		-- an attack must grow out of the pose before it
+		for _, d in boss:GetDescendants() do
+			if d.ClassName == "Motor6D" and d.Transform then
+				if started and arms[d] then
+					blends += 1
+					local _, turn = (arms[d]:Inverse() * d.Transform):ToAxisAngle()
+					if math.abs(turn) > math.rad(40) then snaps += 1 end
+				end
+				arms[d] = d.Transform
+			end
+		end
+		started = false
 		if now > 40 then root.CFrame = CF.new(p.X, 3, p.Z + 9) end -- step in and fight back
 		if now > 40 and frame % 10 == 0 then services.UserInputService.InputBegan:fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 }, false) end
 	end
@@ -144,7 +158,7 @@ end
 local kinds = 0
 for id in seen do if id ~= "intro" and id ~= "death" then kinds += 1 end end
 check(low < 45, "boss came closer"); check(hits > 3, "player was hurt " .. hits .. " times"); check(kinds >= 4, "used " .. kinds .. " attacks")
-check(angry, "got angry at half health"); check(wins >= 1, "was beaten " .. wins .. " times"); check((seen.intro or 0) >= 1, "came back after respawn") -- its first entrance is over before this test listens
+check(blends > 20 and snaps == 0, "attacks start smoothly, " .. snaps .. " of " .. blends .. " joints jumped"); check(angry, "got angry at half health"); check(wins >= 1, "was beaten " .. wins .. " times"); check((seen.intro or 0) >= 1, "came back after respawn") -- its first entrance is over before this test listens
 print(string.format("zones %d points, hurt %d times, %d attacks, beaten %d, entrances %d, peak instances %d, closest %.0f studs", points, hits, kinds, wins, seen.intro or 0, peak, low))
 for _, f in failures do print("PROBLEM", f) end
 print(if #failures == 0 then "BOSS PASS" else "BOSS FAIL")

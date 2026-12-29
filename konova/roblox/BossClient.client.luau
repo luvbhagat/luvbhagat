@@ -11,7 +11,7 @@ end)
 local remote, current = kit:WaitForChild("BossEvent"), kit:WaitForChild("Boss")
 local Loops = game:GetService("HttpService"):JSONDecode(kit:WaitForChild("Data").Value).loops
 local player = Players.LocalPlayer
-local run, rig, clock, wrapped = nil, nil, 0, 0
+local run, rig, clock, wrapped, doing, before = nil, nil, 0, 0, "", nil
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.Enabled = "KonovaBossBar", false, false
@@ -38,7 +38,9 @@ local function play(id, origin, cinematic)
 	local module = kit.Attacks:FindFirstChild(id)
 	if not boss or not module or not boss:FindFirstChild("HumanoidRootPart") then return end
 	if run and not run.done then run:stop() end
-	run = Runtime.play(require(module), { caster = boss, origin = origin, hold = false, spawnMissing = false, cinematic = cinematic })
+	Runtime.fade(boss, 0.16)
+	doing = id
+	run = Runtime.play(require(module), { caster = boss, origin = origin, hold = false, leave = true, spawnMissing = false, cinematic = cinematic })
 end
 remote.OnClientEvent:Connect(function(kind, id, origin)
 	local character = player.Character
@@ -57,8 +59,18 @@ RunService.Stepped:Connect(function(_, dt)
 		if not rig or rig.model ~= boss then wrapped = 0 end
 		rig = Runtime.wrapRig(boss, false)
 	end
-	if not run or run.done then
-		local track = if boss:GetAttribute("Moving") then Loops.walk else Loops.idle
+	-- steps match the ground it covers, so the feet do not slide
+	local at = boss.HumanoidRootPart.Position
+	local speed = if before and dt > 0 then ((at - before) * Vector3.new(1, 0, 1)).Magnitude / dt else 0
+	before = at
+	if not run or run.done or run.t > run.scene.dur then -- the last sparks may still be flying
+		local walking = boss:GetAttribute("Moving") and true or false
+		local track = if walking then Loops.walk else Loops.idle
+		if doing ~= track then
+			Runtime.fade(boss, 0.22)
+			doing = track
+		end
+		if walking and (track.pace or 0) > 0 then clock += dt * (math.clamp(speed / track.pace, 0.6, 2) - 1) end
 		Runtime.poseRig(rig, track.anim, clock % track.dur)
 	end
 	local humanoid = boss:FindFirstChildOfClass("Humanoid")

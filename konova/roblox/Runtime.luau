@@ -167,14 +167,30 @@ local function wrapRig(model, anchored)
 	end
 	return rig
 end
+-- Runtime.fade(model, seconds): glide from the pose it has now into whatever is played next, instead of snapping
+local fades = setmetatable({}, { __mode = "k" })
+local function fade(model, seconds)
+	local from = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Motor6D") then from[d] = d.Transform end
+	end
+	fades[model] = { from = from, at = os.clock(), len = seconds }
+end
 local function poseRig(rig, track, t)
 	if not track or not next(track) then return end
 	local pose = localPose(rig.r6, track, t)
+	local f, mix = fades[rig.model], 1
+	if f then
+		mix = math.clamp((os.clock() - f.at) / f.len, 0, 1)
+		mix = mix * mix * (3 - 2 * mix)
+		if mix >= 1 then fades[rig.model] = nil end
+	end
 	for name, e in rig.joints do
 		local m = pose[name]
 		-- the joint frame may be rotated (R6 joints are), so move the motion into that frame
 		if m then
 			local x = e.twist:Inverse() * m * e.twist
+			if not rig.anchored and mix < 1 and f.from[e.joint] then x = f.from[e.joint]:Lerp(x, mix) end
 			if rig.anchored then e.now = x else e.joint.Transform = x end
 		end
 	end
@@ -807,7 +823,7 @@ function Run:stop()
 	if self.gui then self.gui:Destroy() end
 	for _, rig in self.rigs do
 		if rig.held and rig.root and rig.root.Parent then rig.root.Anchored = rig.wasAnchored end
-		if not rig.anchored then for _, e in rig.joints do e.joint.Transform = CFrame.identity end end
+		if not rig.anchored and not self.leave then for _, e in rig.joints do e.joint.Transform = CFrame.identity end end
 	end
 	self.folder:Destroy()
 	self.endedEvent:Fire()
@@ -819,7 +835,7 @@ function Runtime.play(scene, options)
 	options = options or {}
 	count += 1
 	local caster = options.caster
-	local run = setmetatable({ scene = scene, t = 0, queue = table.clone(scene.prims), nextPrim = 1, live = {}, rigs = {}, extras = {}, connections = {}, shake = Vector3.zero, cinematic = options.cinematic }, Run)
+	local run = setmetatable({ scene = scene, t = 0, queue = table.clone(scene.prims), nextPrim = 1, live = {}, rigs = {}, extras = {}, connections = {}, shake = Vector3.zero, cinematic = options.cinematic, leave = options.leave }, Run)
 	table.sort(run.queue, function(a, b) return a.t < b.t end)
 	for _, p in scene.prims do -- the older line versions of a shape only play where shapes cannot
 		if p.k == "pr" and not BASIC[p.sh] then run.meshes = shape(p) and true or false; break end
@@ -884,5 +900,5 @@ function Runtime.play(scene, options)
 	return run
 end
 
-Runtime.groundFrame, Runtime.wrapRig, Runtime.poseRig = groundFrame, wrapRig, poseRig
+Runtime.groundFrame, Runtime.wrapRig, Runtime.poseRig, Runtime.fade = groundFrame, wrapRig, poseRig, fade
 return Runtime

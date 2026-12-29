@@ -49,6 +49,8 @@ In Roblox it arrives as coloured blocks, which need no upload. For the smooth me
 
 Boss > choose a body, then add attacks from the list, describe one to AI, or use your own scene. Every attack is an ordinary scene: edit its animation, effects and sound on the timeline. The red `telegraph` zone is also the hit zone, so damage lands exactly where and when it fills.
 
+Attacks are staged (gather, strain, strike, follow through, recover) for people, four-legged and one-piece bodies. Bosses saved with the older animations get the new ones when opened, except attacks whose animation was edited.
+
 **Put the boss in my game** downloads a folder for `ReplicatedStorage`: the rigged boss, attacks, entrance, defeat, health bar, and a server script that chases players, picks attacks in range, deals damage, gets angry at half health and respawns. Place a part named `KonovaBossSpawn` where it should stand. Settings are in the `Config` module. Clicking near the boss hurts it for testing; set `TestPunch = false` once you have weapons.
 
 ## 3D models
@@ -70,7 +72,7 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 
 | Path | What |
 |---|---|
-| `js/motion.js` | Turns pose keys into natural movement (momentum, planted feet and steps, weight, breathing) when a scene is compiled, for the preview and Roblox alike |
+| `js/motion.js` | Turns pose keys into natural movement (momentum, planted feet, paws and steps, weight, breathing) when a scene is compiled, for the preview and Roblox alike |
 | `js/core.js` | Scene format, all effects, poses, looks. Add an effect to `FX` and it appears in the UI, the AI prompt and the export |
 | `js/assets.js` | The draggable effects, the four fight styles and the instant (no AI) scene mixer |
 | `js/sfx.js`, `js/audio.js` | Sound recipes and synthesiser, playback and imported audio |
