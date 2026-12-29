@@ -396,7 +396,7 @@ const Core = (() => {
   const SH = { T: 'LowerTorso', W: 'UpperTorso', H: 'Head', RA: 'RightUpperArm', RE: 'RightLowerArm', Rh: 'RightHand', LA: 'LeftUpperArm', LE: 'LeftLowerArm', Lh: 'LeftHand', RL: 'RightUpperLeg', RK: 'RightLowerLeg', RF: 'RightFoot', LL: 'LeftUpperLeg', LK: 'LeftLowerLeg', LF: 'LeftFoot', root: 'root' };
   const pose = q => { const o = { root: [0, 0, 0] }; J.forEach(k => o[k] = [0, 0, 0]); for (const k in q) o[SH[k]] = q[k]; return o; };
   const POSES = {
-    idle: pose({ RA: [0, 0, 6], LA: [0, 0, -6], RE: [10, 0, 0], LE: [10, 0, 0], RL: [0, 0, 3], LL: [0, 0, -3] }),
+    idle: pose({ T: [0, 5, 0], W: [1, -3, 0], H: [2, -2, 0], RA: [-3, 0, 8], LA: [3, 0, -8], RE: [16, 0, 0], LE: [12, 0, 0], RL: [-5, 0, 5], RK: [-4, 0, 0], LL: [7, 0, -4], LK: [-8, 0, 0] }),
     stance: pose({ root: [0, -.25, 0], T: [0, 25, 0], W: [-10, 5, 0], H: [5, -28, 0], RA: [35, 0, 22], RE: [70, 0, 0], LA: [45, 0, -18], LE: [80, 0, 0], RL: [-22, 0, 8], RK: [-28, 0, 0], RF: [20, 0, 0], LL: [28, 0, -8], LK: [-38, 0, 0], LF: [12, 0, 0] }),
     charge: pose({ root: [0, -.55, 0], W: [-14, 38, 0], H: [6, -34, 0], RA: [-20, 0, 32], RE: [95, 0, 0], LA: [30, 30, -10], LE: [95, 0, 0], RL: [-26, 0, 12], RK: [-40, 0, 0], RF: [30, 0, 0], LL: [38, 0, -10], LK: [-55, 0, 0], LF: [18, 0, 0] }),
     blast: pose({ root: [0, -.45, -.4], W: [-12, -8, 0], H: [8, 4, 0], RA: [98, -12, 0], RE: [4, 0, 0], Rh: [40, 0, 0], LA: [98, 12, 0], LE: [4, 0, 0], Lh: [40, 0, 0], RL: [-34, 0, 8], RK: [-14, 0, 0], RF: [22, 0, 0], LL: [42, 0, -8], LK: [-46, 0, 0] }),
@@ -415,6 +415,13 @@ const Core = (() => {
     launched: pose({ root: [0, 8, 6], T: [60, 10, 0], W: [20, 0, 0], H: [20, 0, 0], RA: [100, 0, 60], RE: [20, 0, 0], LA: [80, 0, -70], LE: [30, 0, 0], RL: [30, 0, 14], RK: [-30, 0, 0], LL: [10, 0, -14], LK: [-50, 0, 0] }),
     down: pose({ root: [0, -2.45, 5], T: [90, 0, 0], H: [-10, 20, 0], RA: [20, 0, 60], RE: [20, 0, 0], LA: [10, 0, -70], LE: [30, 0, 0], RL: [6, 0, 12], RK: [-10, 0, 0], LL: [16, 0, -12], LK: [-24, 0, 0] }),
     block: pose({ root: [0, -.4, 0], W: [-8, 0, 0], H: [6, 0, 0], RA: [80, 40, 0], RE: [70, 0, 0], LA: [80, -40, 0], LE: [70, 0, 0], RL: [-20, 0, 10], RK: [-26, 0, 0], LL: [30, 0, -10], LK: [-44, 0, 0] }),
+    dash: pose({ root: [0, -.45, 0], T: [-26, 0, 0], W: [-16, 8, 0], H: [30, -8, 0], RA: [-52, 0, 20], RE: [22, 0, 0], LA: [-40, 0, -26], LE: [34, 0, 0], RL: [-32, 0, 4], RK: [-26, 0, 0], RF: [-30, 0, 0], LL: [84, 0, -4], LK: [-74, 0, 0] }),
+    kick: pose({ root: [0, -.15, -.6], T: [16, 34, 0], W: [6, -14, 0], H: [-10, -20, 0], RA: [-30, 0, 44], RE: [40, 0, 0], LA: [56, 0, -30], LE: [84, 0, 0], RL: [82, -10, 12], RK: [-6, 0, 0], RF: [-14, 0, 0], LL: [-18, 0, -4], LK: [-18, 0, 0] }),
+    uppercut: pose({ root: [0, .1, -.6], T: [4, 32, 0], W: [16, 26, -8], H: [14, -44, 0], RA: [158, 14, 0], RE: [44, 0, 0], LA: [-26, 0, -24], LE: [98, 0, 0], RL: [-24, 0, 4], RK: [-8, 0, 0], RF: [-24, 0, 0], LL: [26, 0, -8], LK: [-30, 0, 0] }),
+    land: pose({ root: [0, -1.5, 0], T: [-14, -14, 0], W: [-26, -10, 0], H: [36, 18, 0], RA: [62, 0, 12], RE: [8, 0, 0], LA: [-52, 0, -48], LE: [14, 0, 0], RL: [2, 0, 22], RK: [-96, 0, 0], RF: [-30, 0, 0], LL: [92, 0, -20], LK: [-96, 0, 0] }),
+    kneel: pose({ root: [0, -1.1, 0], T: [-4, 0, 0], W: [-20, 0, 0], H: [-16, 0, 0], RA: [30, 0, 10], RE: [40, 0, 0], LA: [44, 0, -10], LE: [50, 0, 0], RL: [-4, 0, 6], RK: [-86, 0, 0], RF: [-40, 0, 0], LL: [88, 0, -8], LK: [-88, 0, 0] }),
+    roar: pose({ root: [0, -.4, 0], T: [4, 0, 0], W: [22, 0, 0], H: [30, 0, 0], RA: [-24, 0, 62], RE: [62, 0, 0], LA: [-24, 0, -62], LE: [62, 0, 0], RL: [-14, 0, 16], RK: [-26, 0, 0], LL: [22, 0, -16], LK: [-34, 0, 0] }),
+    victory: pose({ T: [0, -10, 0], W: [10, -8, 4], H: [18, 14, 0], RA: [174, 0, 18], RE: [22, 0, 0], LA: [-14, 0, -44], LE: [94, 0, 0], RL: [-6, 0, 8], RK: [-4, 0, 0], LL: [12, 0, -8], LK: [-16, 0, 0] }),
     hold: pose({ W: [4, 0, 0], H: [-16, -8, 0], RA: [62, -18, 0], RE: [70, 0, 0], Rh: [20, 0, 0], LA: [0, 0, -8], LE: [12, 0, 0], RL: [0, 0, 4], LL: [0, 0, -4] }),
   };
   const g = (part, shape, size, pos, color, extra = {}) => ({ part, shape, size, pos, rot: [0, 0, 0], color, ...extra });
@@ -459,7 +466,7 @@ const Core = (() => {
   function clean(x) {
     x = x && typeof x === 'object' ? x : {}; const o = { v: 1, name: String(x.name || 'Untitled').slice(0, 60), dur: num(x.dur, 6, .5, 60), ...(/^[a-z0-9]{1,16}$/.test(x.move) ? { move: x.move } : {}) };
     o.actors = (Array.isArray(x.actors) && x.actors.length ? x.actors : [{ id: 'A' }]).slice(0, 8).map((a, i) => {
-      const L = LOOKS[a.look] || LOOKS[i ? 'dummy' : 'hero'], q = { id: /^[A-Za-z]\w{0,11}$/.test(a.id) ? a.id : String.fromCharCode(65 + i), rig: a.rig === 'R6' ? 'R6' : 'R15', ...(num(a.scale, 1, .2, 10) != 1 ? { scale: num(a.scale, 1, .2, 10) } : {}), ...(/^[a-z0-9]{1,24}$/.test(a.model) ? { model: a.model } : {}), ...(/^\w{3,20}$/.test(a.user) ? { user: a.user } : {}), pos: vec(a.pos, i ? [0, 0, -22] : [0, 0, 0]), yaw: num(a.yaw, i ? 180 : 0), colors: {}, gear: [] };
+      const L = LOOKS[a.look] || LOOKS[i ? 'dummy' : 'hero'], q = { id: /^[A-Za-z]\w{0,11}$/.test(a.id) ? a.id : String.fromCharCode(65 + i), rig: a.rig === 'R6' ? 'R6' : 'R15', ...(num(a.scale, 1, .2, 10) != 1 ? { scale: num(a.scale, 1, .2, 10) } : {}), ...(/^[a-z0-9]{1,24}$/.test(a.model) ? { model: a.model } : {}), ...(/^\w{3,20}$/.test(a.user) ? { user: a.user } : {}), ...(/^(snappy|exact)$/.test(a.motion) ? { motion: a.motion } : {}), pos: vec(a.pos, i ? [0, 0, -22] : [0, 0, 0]), yaw: num(a.yaw, i ? 180 : 0), colors: {}, gear: [] };
       for (const k in L.colors) q.colors[k] = hex(a.colors?.[k], L.colors[k]);
       q.gear = (Array.isArray(a.gear) ? a.gear : L.gear).slice(0, 60).filter(h => h && J.includes(h.part)).map(h => ({ part: h.part, shape: ['box', 'ball', 'wedge', 'cyl'].includes(h.shape) ? h.shape : 'box', size: vec(h.size, [1, 1, 1]).map(z => clamp(Math.abs(z), .05, 20)), pos: vec(h.pos, [0, 0, 0]), rot: vec(h.rot, [0, 0, 0]), color: hex(h.color, '#888888'), ...(h.neon ? { neon: 1 } : {}) }));
       return q;
@@ -475,8 +482,9 @@ const Core = (() => {
   const sink = (r, s) => [r[0], r[1] < 0 ? R3(r[1] * s) : r[1], r[2]], GROW = ['radius', 'size', 'height', 'length', 'width'];
   // Effects fixed to a scaled character grow with it
   const grown = (o, scene) => { const s = o.at && scene.actors.find(a => a.id == o.at.split('.')[0])?.scale; if (!s) return o; o = { ...o, pos: o.pos.map(x => R3(x * s)) }; for (const k of GROW) if (typeof o[k] == 'number') o[k] = R3(o[k] * s); return o; };
-  function compile(scene) {
-    const prims = [], anim = {}; for (const a of scene.actors) { const tr = {}; for (const k of scene.anim[a.id] || []) for (const q in k.pose) (tr[q] ||= []).push([k.t, ...(q == 'root' && a.scale ? sink(k.pose[q], a.scale) : k.pose[q]), k.ease]); anim[a.id] = tr; }
+  // The keys go through Motion (motion.js), which turns them into believable movement. raw keeps the keys as typed
+  function compile(scene, opt) {
+    const prims = [], anim = {}, raw = {}; for (const a of scene.actors) { const tr = {}; for (const k of scene.anim[a.id] || []) for (const q in k.pose) (tr[q] ||= []).push([k.t, ...(q == 'root' && a.scale ? sink(k.pose[q], a.scale) : k.pose[q]), k.ease]); raw[a.id] = tr; anim[a.id] = self.polish ? self.polish(a, tr, scene.dur, opt) : tr; }
     scene.effects.forEach((o, idx) => {
       if (o.off) return; o = grown(o, scene); const rnd = RNG(idx * 977 + 13), base = { at: o.at };
       const push = (k, q) => { const r = { k, ...base, ...q, t: R3(o.t + (q.t || 0)), d: R3(q.d ?? Math.max(.03, o.dur - (q.t || 0))), p: q.p || o.pos, fx: idx }; if (r.abs || !r.at) delete r.at; delete r.abs; if (k === 'pt') { r.sd = Math.floor(rnd() * 9999); if (!r.rate) delete r.rate; } for (const z in r) if (r[z] === undefined || r[z] === 0 && !['ac', 'emis', 't', 'n', 'alpha', 'aimScale'].includes(z)) delete r[z]; if (r.c2 && r.mat == 'neon' && lum(r.c2) > .7 && lum(r.c) > .55) r.c2 = dark(o.color, .4); prims.push(r); };
@@ -493,10 +501,10 @@ const Core = (() => {
         if (m.dust !== 0) push('pt', { ...at(.6), d: .12, tex: 'puff', n: 20, life: [.9, 2], speed: [R * .8, R * 2.2], dir: [0, 1, 0], shape: 'disc', rad: Math.min(3, R * .2), spread: 86, drag: 3, size: [0, R * .22, .4, R * .55, 1, R * .95], alpha: [0, .55, .5, .42, 1, 0], cols: [mix(gl, '#7a7074', .78), '#4c474e'], emis: 0, spin: 26 }); };
       FX[o.type].build(o, X, scene, anim);
     });
-    return { name: scene.name, dur: scene.dur, actors: scene.actors, anim, camera: scene.camera, prims };
+    return { name: scene.name, dur: scene.dur, actors: scene.actors, anim, raw, camera: scene.camera, prims };
   }
   // Index of the last key at or before t, and eased progress to the next one.
-  const seg = (keys, t, time, ease) => { let i = -1; while (i + 1 < keys.length && time(keys[i + 1]) <= t) i++; if (i < 0) return [keys[0], keys[0], 0]; const a = keys[i], z = keys[i + 1]; return z ? [a, z, Ease[ease(z)]((t - time(a)) / (time(z) - time(a)))] : [a, a, 0]; };
+  const seg = (keys, t, time, ease) => { let i = -1, n = keys.length; while (n - i > 1) { const m = (i + n) >> 1; if (time(keys[m]) <= t) i = m; else n = m; } if (i < 0) return [keys[0], keys[0], 0]; const a = keys[i], z = keys[i + 1]; return z ? [a, z, Ease[ease(z)]((t - time(a)) / (time(z) - time(a)))] : [a, a, 0]; };
 
   // The floor area each warning covers, exactly as telegraph draws it: used for damage in boss fights.
   // Shapes: {c:[x,z],r} circle, {l:[x,z],yaw,len,w} lane towards -Z, {k:[x,z],len} cone as wide as it is long
@@ -515,10 +523,11 @@ Joints: ${J.join(', ')}. Sizes: torso 2x2x1, head 1.2, arms and legs 1 wide and 
 Rotation signs: arm x=+90 points it forward, x=180 straight up; right arm z=+90 straight out to its side, left arm z=-90; elbow bends with +x; knee bends with -x; leg x=+ lifts it forward; torso x=- leans forward; y=+ turns left.
 Eases: ${Object.keys(Ease).join(', ')}. An ease applies on the way INTO its key. A camera key with "cut" jumps there.
 Poses: ${Object.keys(POSES).join(', ')}.
+A motion engine fills in the rest: footsteps and running legs whenever root travels, feet locked to the floor, wind-up, follow-through, landings, breathing. So write few, strong, extreme key poses and the root path; never key walk cycles, footsteps or idle wobble. Optional on an actor: "motion":"snappy" for arcade-quick moves.
 ${Sfx.SPEC}
 EFFECTS (param: range=default):
 ${f}`;
   }
-  return { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3, HITS };
+  const self = { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3, HITS }; return self;
 })();
 if (typeof module !== 'undefined') module.exports = Core;

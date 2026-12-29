@@ -70,6 +70,7 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 
 | Path | What |
 |---|---|
+| `js/motion.js` | Turns pose keys into natural movement (momentum, planted feet and steps, weight, breathing) when a scene is compiled, for the preview and Roblox alike |
 | `js/core.js` | Scene format, all effects, poses, looks. Add an effect to `FX` and it appears in the UI, the AI prompt and the export |
 | `js/assets.js` | The draggable effects, the four fight styles and the instant (no AI) scene mixer |
 | `js/sfx.js`, `js/audio.js` | Sound recipes and synthesiser, playback and imported audio |

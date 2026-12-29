@@ -9,7 +9,7 @@ What makes these look expensive:
 - At impact stack different jobs: flash, explosion or splash, ring, smash, burst, shake. Offset them by 0.02-0.15s.
 - Ultimates swap to a dark void with "world" for most of the scene and have ONE giant hero shape (creature, blackhole, drawing, blade, moon plus circle) 15-60 studs wide, placed at z -30 to -55, shot from low behind the caster.
 - Palette: two or three related hues, near-white cores, dark sky. color is the saturated hue, color2 its lighter or contrasting partner.
-- Animation: hold poses, move fast. Reach key poses with expo, back or in easing in 0.1-0.4s, then hold with a repeated key. Victims react: hit, float, launched, down.
+- Animation: hold poses, move fast. Reach key poses with expo, back or in easing in 0.1-0.4s, then hold with a repeated key. Put a wind-up pose (windup, charge, crouch, overhead) before every strike, vary the strikes (punch, kick, uppercut, slash, slam), use dash in the middle of fast travel and land after a jump. Move root forward 1-3 studs with each strike and push victims back. Victims react: hit, float, launched, down.
 - Camera: 3 to 7 shots. Close-up on the caster 5-8 studs away and in front (negative z, look at y 4.5), wide hero shot from behind, side shot for travel. Start each new shot with "ease":"cut" and drift slowly to its next key.
 - Design something original. Take energy and technique from a reference, not a franchise character, name or signature move.
 - Use "afterimage" under every dash, "speedlines" for at most 0.6s at the fastest moment, "telegraph" before a boss attack, and "title" with style "ko" or "impact" for slam text.

@@ -61,8 +61,11 @@ local function color(hex)
 end
 -- keys before/after time t, with eased progress between them
 local function segment(keys, t, timeOf, easeOf)
-	local i = 0
-	while keys[i + 1] and timeOf(keys[i + 1]) <= t do i += 1 end
+	local i, n = 0, #keys + 1
+	while n - i > 1 do
+		local m = (i + n) // 2
+		if timeOf(keys[m]) <= t then i = m else n = m end
+	end
 	if i == 0 then return keys[1], keys[1], 0 end
 	local a, z = keys[i], keys[i + 1]
 	if not z then return a, a, 0 end

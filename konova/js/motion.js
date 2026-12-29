@@ -1,0 +1,149 @@
+// Turns a handful of pose keys into motion that looks like a body moving. Runs once when a scene is compiled, so the
+// preview, the Roblox runtime and the exported animations all play exactly the same baked result.
+//   momentum   every joint is a damped spring that is told where to go slightly early, so it still arrives on its key
+//   overlap    hips start first, then chest, arms, hands; fast moves get a small wind-up and settle afterwards
+//   feet       standing feet are locked to the floor (two-bone leg solve); changing stance lifts and places them
+//   weight     leaning into speed, knees that take a landing, a bounce when a body hits the floor
+//   life       breathing and weight shifts while a pose is held
+'use strict';
+const Motion = (() => {
+  const { D, J, RIGS, Ease, clamp, R3 } = Core, TAU = Math.PI * 2, { sin, cos, abs, min, max, hypot, sqrt, acos, PI } = Math;
+  // ---- small maths on plain arrays: v = [x,y,z], q = [x,y,z,w]
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => hypot(a[0], a[1], a[2]), unit = a => mul(a, 1 / (len(a) || 1)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const I = [0, 0, 0, 1], qm = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]], inv = q => [-q[0], -q[1], -q[2], q[3]];
+  const rot = (q, v) => { const t = mul(cross(q, v), 2); return add(add(v, t, q[3]), cross(q, t)); };
+  const eul = (x, y, z) => { x *= D / 2; y *= D / 2; z *= D / 2; const a = sin(x), b = cos(x), c = sin(y), d = cos(y), e = sin(z), f = cos(z); return [a * d * f + b * c * e, b * c * f - a * d * e, b * d * e + a * c * f, b * d * f - a * c * e]; };
+  const deg = ([x, y, z, w]) => { const s = clamp(2 * (x * z + w * y), -1, 1), m = abs(s) < .9999999; return [m ? Math.atan2(-2 * (y * z - w * x), 1 - 2 * (x * x + y * y)) : Math.atan2(2 * (y * z + w * x), 1 - 2 * (x * x + z * z)), Math.asin(s), m ? Math.atan2(-2 * (x * y - w * z), 1 - 2 * (y * y + z * z)) : 0].map(a => a / D); };
+  const slerp = (a, b, k) => { let c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = 1; if (c < 0) { c = -c; s = -1; } let p = 1 - k, q = k; if (c < .9995) { const o = acos(c), n = sin(o); p = sin(p * o) / n; q = sin(k * o) / n; } q *= s; const r = [0, 1, 2, 3].map(i => a[i] * p + b[i] * q), l = hypot(...r); return r.map(x => x / l); };
+  const log = q => { const s = q[3] < 0 ? -1 : 1, l = hypot(q[0], q[1], q[2]); if (l < 1e-9) return [0, 0, 0]; const k = 2 * Math.atan2(l, q[3] * s) / l * s; return [q[0] * k, q[1] * k, q[2] * k]; }, exp = v => { const l = len(v); if (l < 1e-9) return I; const s = sin(l / 2) / l; return [v[0] * s, v[1] * s, v[2] * s, cos(l / 2)]; };
+  const angle = (a, b) => 2 * acos(min(1, abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) / D, arc = (a, b) => { const c = cross(a, b), q = [c[0], c[1], c[2], 1 + dot(a, b)], l = hypot(...q); return l < 1e-6 ? I : q.map(x => x / l); };
+  const basis = (x, y, z) => { const t = x[0] + y[1] + z[2]; let q; if (t > 0) { const s = sqrt(t + 1) * 2; q = [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4]; } else if (x[0] > y[1] && x[0] > z[2]) { const s = sqrt(1 + x[0] - y[1] - z[2]) * 2; q = [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s]; } else if (y[1] > z[2]) { const s = sqrt(1 + y[1] - x[0] - z[2]) * 2; q = [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s]; } else { const s = sqrt(1 + z[2] - x[0] - y[1]) * 2; q = [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s]; } return q; };
+  const smooth = (a, b, x) => { x = clamp((x - a) / (b - a || 1e-6), 0, 1); return x * x * (3 - 2 * x); };
+
+  // frequency (Hz), damping, head start (s) of each joint
+  const FEEL = { LowerTorso: [4.6, .8, .03], UpperTorso: [4.4, .72, .012], Head: [3.8, .66, -.012], UpperArm: [5, .64, 0], LowerArm: [4.8, .58, -.018], Hand: [4.2, .5, -.04], UpperLeg: [5, .75, .01], LowerLeg: [5, .7, 0], Foot: [4.6, .65, -.015], root: [4.4, .84, .012] };
+  // Which part of a segment the body really travels in, for each easing
+  const SPAN = { expo: [0, .55], out: [0, .75], back: [0, .8], bounce: [0, .6], in: [.4, 1], cut: [1, 1] }, FAST = { expo: 1, back: .7, out: .55, in: .6 };
+  const isHuman = a => !a.model || typeof Models == 'undefined' || ![/beast/, /single/].some(r => r.test(Models.all[a.model]?.opt.type || ''));
+
+  function rigInfo(a) {
+    const T = typeof Rig == 'undefined' ? RIGS[a.rig] : Rig.table(a), s = a.scale || 1, r6 = a.rig == 'R6', ok = r6 ? T['Right Leg'] && T['Left Leg'] && T.Torso : T.RightFoot && T.LeftFoot && T.RightLowerLeg && T.LeftLowerLeg && T.LowerTorso && T.UpperTorso;
+    return { T, s, r6, legs: ok && isHuman(a), floor: -3 * s };
+  }
+  // Forward kinematics: part name -> [position, rotation], relative to the root part
+  function fk(R, q, root) {
+    const o = { HumanoidRootPart: [[0, 0, 0], I] }, L = R.r6 ? { Torso: qm(q.LowerTorso, q.UpperTorso), Head: q.Head } : q;
+    if (R.r6) for (const S of ['Right', 'Left']) { L[S + ' Arm'] = qm(q[S + 'UpperArm'], slerp(I, q[S + 'LowerArm'], .4)); L[S + ' Leg'] = qm(inv(q.UpperTorso), qm(q[S + 'UpperLeg'], slerp(I, q[S + 'LowerLeg'], .35))); }
+    for (const n in R.T) { const [p, , c0, c1] = R.T[n]; if (!p || !o[p]) continue; const [P, Q] = o[p], r = qm(Q, L[n] || I); let at = add(P, rot(Q, c0)); if (p == 'HumanoidRootPart') at = add(at, root); o[n] = [sub(at, rot(r, c1)), r]; } return o;
+  }
+  const lowest = (R, o, names) => { let y = 1e9; for (const n of names) { if (!o[n]) continue; const z = R.T[n][1], [p, q] = o[n]; y = min(y, p[1] - [0, 1, 2].reduce((k, i) => k + abs(rot(q, [+(i == 0), +(i == 1), +(i == 2)])[1]) * z[i] / 2, 0)); } return y; };
+
+  function bake(actor, raw, dur, opt = {}) {
+    const names = Object.keys(raw).filter(k => k != 'root'), times = [...new Set(Object.values(raw).flat().map(k => k[0]))].sort((a, b) => a - b); if (!times.length) return raw;
+    const R = rigInfo(actor), s = R.s, snappy = actor.motion == 'snappy', life = snappy ? .5 : 1, heavy = max(1, s) ** -.3, loop = opt.loop && times[times.length - 1] > .2 ? times[times.length - 1] : 0, end = loop || max(dur, times[times.length - 1]);
+    let seed = 0; for (const c of actor.id) seed = (seed * 31 + c.charCodeAt(0)) % 97; const ph = seed / 97 * TAU;
+    // ---- the keys as quaternions
+    const tr = {}; for (const j of J) tr[j] = (raw[j] || [[0, 0, 0, 0, 'inout']]).map(k => ({ t: k[0], q: eul(k[1], k[2], k[3]), x: k[1], e: k[4] })); const rt = (raw.root || [[0, 0, 0, 0, 'inout']]).map(k => ({ t: k[0], p: [k[1], k[2], k[3]], e: k[4] }));
+    const find = (K, t) => { let a = 0, b = K.length - 1; if (t < K[0].t) return -1; while (a < b) { const m = (a + b + 1) >> 1; if (K[m].t <= t) a = m; else b = m - 1; } return a; };
+    const at = (K, t, f, lerp) => { const i = find(K, t); if (i < 0) return K[0][f]; const a = K[i], z = K[i + 1]; return z ? lerp(a[f], z[f], Ease[z.e]((t - a.t) / (z.t - a.t))) : a[f]; };
+    // A quick move is preceded by a small one the other way
+    const pre = {}; for (const j of [...J.filter(j => !/Leg|Foot/.test(j)), 'root']) { const K = j == 'root' ? rt : tr[j]; pre[j] = []; for (let i = 1; i + 1 < K.length; i++) { const f = FAST[K[i + 1].e], d = K[i + 1].t - K[i].t, room = K[i].t - K[i - 1].t; if (!f || d > .7 || room < .12) continue; const w = min(.2, room * .6), back = j == 'root' ? sub(K[i].p, K[i + 1].p) : log(qm(K[i].q, inv(K[i + 1].q))), l = len(back); if (l < (j == 'root' ? .8 : .4)) continue; pre[j].push([K[i].t - w, K[i].t, mul(back, .13 * f * min(1, (j == 'root' ? 4 : 1.6) / l) * life)]); } }
+    const bump = (j, t) => { for (const [a, b, v] of pre[j] || []) if (t > a && t < b + .06) { const x = (t - a) / (b - a); return mul(v, x < 1 ? smooth(0, .85, x) : 1 - smooth(1, 1 + .06 / (b - a), x)); } };
+    const wrap = t => loop ? ((t % loop) + loop) % loop : t, cuts = [...new Set([...Object.values(tr).flat(), ...rt].filter(k => k.e == 'cut' && k.t > 0).map(k => k.t))].sort((a, b) => a - b), SUDDEN = { expo: 1, out: 1, back: 1 }, noCut = (t, ahead, K) => { if (loop) return wrap(ahead);
+      const i = find(K, t), z = K[i + 1]; if (z && SUDDEN[K[i + 2]?.e] && ahead > z.t) ahead = z.t; if (i >= 0 && z && SUDDEN[z.e]) ahead = min(ahead, K[i].t + 2.5 * (t - K[i].t)); // nobody flies before the blow lands
+      for (const c of cuts) if (t < c - 1e-6 && ahead >= c) return c - 1e-4; return ahead; };
+
+    // ---- feet: where each one stands at every key, and how it gets from one place to the next
+    const SIDES = ['Right', 'Left'], leg = R.r6 ? S => [S + ' Leg'] : S => [S + 'Foot', S + 'LowerLeg', S + 'UpperLeg'], stand = [];
+    const exact = t => Object.fromEntries(J.map(j => [j, at(tr[j], t, 'q', slerp)]));
+    if (R.legs) for (const t of times) {
+      const q = exact(t), p = at(rt, t, 'p', mix), o = fk(R, q, p), up = rot(o[R.r6 ? 'Torso' : 'LowerTorso'][1], [0, 1, 0])[1], low = lowest(R, o, SIDES.flatMap(leg)), k = { t, up, low: low - R.floor, feet: {} };
+      k.ground = up > .55 && k.low > -1.5 * s && k.low < .7 * s; k.dy = k.ground ? -k.low : 0; k.lying = up <= .55 && p[1] < -1 * s; k.root = add(p, [0, k.dy, 0]);
+      for (const S of SIDES) {
+        const n = leg(S)[0], [c, r] = o[n], foot = R.r6 ? add(c, rot(r, [0, -R.T[n][1][1] / 2, 0])) : c, l = lowest(R, o, [n]) + k.dy - R.floor, f = k.feet[S] = { p: add(foot, [0, k.dy, 0]), q: r, on: k.ground && l < .42 * s };
+        if (!f.on) continue; const fwd = rot(r, [0, 0, -1]), tilt = Math.asin(clamp(fwd[1], -1, 1)) / D; // heel up at the back stays up; nearly flat becomes flat
+        if (R.r6) { f.p[1] = R.floor; continue; } f.q = eul(0, Math.atan2(-fwd[0], -fwd[2]) / D, 0); if (tilt < -24) f.q = qm(f.q, eul(max(-48, tilt), 0, 0)); const z = R.T[n][1]; f.p[1] = R.floor + [0, 1, 2].reduce((m, i) => m + abs(rot(f.q, [+(i == 0), +(i == 1), +(i == 2)])[1]) * z[i] / 2, 0);
+      } stand.push(k);
+    }
+    if (stand.length) for (const k of rt) { const z = stand.find(q => q.t == k.t); if (z) k.p = z.root.slice(); }
+    const rootAt = t => at(rt, t, 'p', mix), plans = stand.slice(1).map((B, i) => {
+      const A = stand[i], d = B.t - A.t, e = rt.find(k => k.t == B.t)?.e || 'inout', [w0, w1] = SPAN[e] || [0, 1], t0 = A.t + d * w0, span = max(d * (w1 - w0), min(d, .15)), T0 = min(t0, B.t - span), P = { e, feet: {}, run: 0 };
+      const mv = Object.fromEntries(SIDES.map(S => [S, sub(B.feet[S].p, A.feet[S].p)])), both = SIDES.every(S => A.feet[S].on && B.feet[S].on), go = hypot(B.root[0] - A.root[0], B.root[2] - A.root[2]), n = both && go > 3.4 * s ? min(Math.round(go / (2.7 * s)) + 1, Math.floor(span / .13)) : 0;
+      const tread = both && go < .5 * s && mv.Right[2] * mv.Left[2] < 0 && min(abs(mv.Right[2]), abs(mv.Left[2])) > .9 * s;
+      const order = SIDES.slice().sort((x, y) => len(mv[y]) - len(mv[x]));
+      if (n >= 3) { // enough distance and time to run there
+        const pace = span / n, v = go / span; P.run = min(1, v / (12 * s)); P.phase = t => clamp((t - T0) / pace, 0, n); P.first = order[0];
+        for (const S of SIDES) { const at0 = S == order[0] ? 0 : 1, hops = []; let from = A.feet[S]; const oA = sub(A.feet[S].p, A.root), oB = sub(B.feet[S].p, B.root); let last = 0; for (let k = at0; k < n; k += 2) last = k; for (let k = at0; k < n; k += 2) { const a = T0 + pace * k - (k ? pace * .25 : 0), b = T0 + pace * (k + 1), u = clamp((b - A.t) / d, 0, 1), r = rootAt(b), ahead = sub(rootAt(min(B.t, b + pace * .55)), r), side = mix(oA, oB, u), to = k == last ? B.feet[S] : { p: [r[0] + side[0] * .55 + ahead[0], A.feet[S].p[1] + (B.feet[S].p[1] - A.feet[S].p[1]) * u, r[2] + side[2] * .25 + ahead[2]], q: slerp(A.feet[S].q, B.feet[S].q, u) }; hops.push({ a, b, from, to, h: (.35 + min(1, v / (18 * s)) * .85) * s, kick: 1 }); from = to; } P.feet[S] = hops; }
+      } else for (const S of SIDES) {
+        const a = A.feet[S], b = B.feet[S], g = hypot(mv[S][0], mv[S][2]);
+        if (a.on && b.on) { if (tread) P.feet[S] = [{ a: A.t, b: B.t, from: a, to: b, h: mv[S][2] < 0 ? min(1.15, .22 + abs(mv[S][2]) / s / d * .085) * s : 0, kick: mv[S][2] < 0 ? 1 : 0, even: 1 }]; else { const second = S != order[0] && len(mv[order[0]]) > .3 * s, q = span < .24 ? [second ? .12 : 0, 1] : second ? [.4, 1] : [0, .64]; P.feet[S] = [{ a: T0 + span * q[0], b: T0 + span * q[1], from: a, to: b, h: g < .12 * s ? 0 : min(.95 * s, .1 * s + g * .22), kick: min(1, g / (2 * s)) }]; } }
+        else P.feet[S] = a.on ? { off: a } : b.on ? { land: b } : null;
+      } return P;
+    });
+    // Foot target now: { p, q, w } where w is how much the floor holds it
+    function footAt(S, t) {
+      const i = clamp(find(stand, t), 0, stand.length - 1), A = stand[i], P = plans[i]; if (!P || t < stand[0].t) return A.feet[S].on ? { ...A.feet[S], w: 1 } : null; const f = P.feet[S]; if (!f) return null; const B = stand[i + 1], u = (t - A.t) / (B.t - A.t);
+      if (f.off) return { ...f.off, w: 1 - smooth(0, .3, Ease[P.e](u)) }; if (f.land) return { ...f.land, w: smooth(.55, 1, P.e == 'expo' ? u : Ease[P.e](u)) };
+      let h = f[0]; for (const q of f) if (t >= q.a) h = q; const v = clamp((t - h.a) / (h.b - h.a || 1e-6), 0, 1), k = h.even ? v : smooth(0, 1, v), p = mix(h.from.p, h.to.p, k); p[1] += sin(PI * v ** .85) * h.h; return { p, q: qm(slerp(h.from.q, h.to.q, k), eul(-sin(TAU * v) * 30 * h.kick * (h.h ? 1 : 0), 0, 0)), w: 1, air: v > 0 && v < 1 && h.h > .2 * s };
+    }
+    // Bend hip, knee and ankle so the foot is where it should be, keeping the knee pointing the way the pose had it
+    function solve(S, q, root, F, w) {
+      const o = fk(R, q, root); if (R.r6) { const n = S + ' Leg', [, , c0, c1] = R.T[n], hip = add(o.Torso[0], rot(o.Torso[1], c0)), Q = o[n][1], tip = [-c1[0], -c1[1] - R.T[n][1][1] / 2, -c1[2]], now = add(hip, rot(Q, tip)), want = mix(now, F.p, w), r = qm(arc(unit(sub(now, hip)), unit(sub(want, hip))), Q); q[S + 'UpperLeg'] = qm(inv(q.LowerTorso), r); q[S + 'LowerLeg'] = I; return; }
+      const [, , uh, uc] = R.T[S + 'UpperLeg'], [, , lk, lc] = R.T[S + 'LowerLeg'], [, , fa, fc] = R.T[S + 'Foot'], [P, Q] = o.LowerTorso, hip = add(P, rot(Q, uh)), v1 = sub(lk, uc), v2 = sub(fa, lc), a = len(v1), b = len(v2), Q1 = o[S + 'UpperLeg'][1], rf = slerp(o[S + 'Foot'][1], F.q, w), now = add(o[S + 'Foot'][0], rot(o[S + 'Foot'][1], fc)), want = mix(now, add(F.p, rot(F.q, fc)), w), to = sub(want, hip), l = clamp(len(to), abs(a - b) + .12 * s, (a + b) * .9985), d = unit(to);
+      const fwd = add(rot(Q1, [0, 0, -1]), rot(rf, [0, 0, -1]), .6); let pole = sub(fwd, mul(d, dot(fwd, d))); if (len(pole) < .05) pole = rot(Q, [0, 0, -1]); pole = unit(sub(pole, mul(d, dot(pole, d))));
+      const ca = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), bend = PI - acos(clamp((a * a + b * b - l * l) / (2 * a * b), -1, 1)), k = add(mul(d, ca), pole, sqrt(1 - ca * ca)), x = unit(cross(d, pole)), y = mul(k, -1); let r1 = basis(x, y, cross(x, y)); const low = eul(-bend / D, 0, 0), tip = add(rot(r1, v1), rot(qm(r1, low), v2)); r1 = qm(arc(unit(tip), d), r1);
+      q[S + 'UpperLeg'] = qm(inv(Q), r1); q[S + 'LowerLeg'] = low; q[S + 'Foot'] = qm(inv(qm(r1, low)), rf);
+    }
+
+    // ---- body falls and landings: joints get a jolt, a lying body bounces
+    const hits = []; for (let i = 1; i < stand.length; i++) { const A = stand[i - 1], B = stand[i], drop = A.root[1] - B.root[1]; if (drop > 1.6 * s && (B.lying || B.ground)) hits.push({ t: B.t, lying: B.lying, f: min(1, drop / (7 * s)) }); }
+    const bounce = t => { let y = 0; for (const h of hits) if (h.lying) { let x = t - h.t, H = 1.15 * h.f * s; for (let i = 0; i < 2 && x > 0; i++) { const T = 2 * sqrt(2 * H / (95 * s)); if (x < T) { y += 4 * H * (x / T) * (1 - x / T); break; } x -= T; H *= .2; } } return y; };
+
+    // ---- run the springs
+    const frames = new Set(); for (let i = 0; i <= Math.ceil(end * 30); i++) frames.add(R3(min(end, i / 30))); for (const t of times) if (t <= end) frames.add(R3(t)); for (const k of rt) if (k.t > 0 && FAST[k.e]) for (let i = -8; i <= 10; i++) { const t = R3(k.t + i / 60); if (t > 0 && t < end) frames.add(t); } for (const c of cuts) { frames.add(R3(c) - .001); frames.add(R3(c)); } const T = [...frames].filter(t => t >= 0).sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > .0009);
+    const hz = snappy ? 1.7 : 1, feel = j => { const [f, z, lead] = FEEL[j.replace(/^(Right|Left)/, '')]; const w = TAU * f * hz * heavy; return { w, z: snappy ? min(.9, z + .15) : z, look: 2 * z / w + lead / hz, lead }; }, F = Object.fromEntries([...J, 'root'].map(j => [j, feel(j)]));
+    const aim = (j, t) => { const a = noCut(t, t + F[j].look, j == 'root' ? rt : tr[j]), b = bump(j, wrap(t + F[j].look - F[j].lead)); if (j == 'root') { const p = rootAt(a); return b ? add(p, b) : p; } const q = at(tr[j], a, 'q', slerp); return b ? qm(exp(b), q) : q; };
+    const st = {}, reset = t => { for (const j of J) st[j] = { q: at(tr[j], t, 'q', slerp), v: [0, 0, 0] }; st.root = { p: rootAt(t), v: [0, 0, 0], a: [0, 0, 0] }; }; reset(0);
+    const step = (t, h) => { for (const j of J) { const S = st[j], { w, z } = F[j], e = log(qm(aim(j, t), inv(S.q))); for (let i = 0; i < 3; i++) S.v[i] += (w * w * e[i] - 2 * z * w * S.v[i]) * h; S.q = qm(exp(mul(S.v, h)), S.q); const l = hypot(...S.q); S.q = S.q.map(x => x / l); } const S = st.root, { w, z } = F.root, e = sub(aim('root', t), S.p), a = [0, 1, 2].map(i => w * w * e[i] - 2 * (i == 1 ? z * .8 : z) * w * S.v[i]); S.a = mix(S.a, a, min(1, h * 16)); S.v = add(S.v, a, h); S.p = add(S.p, S.v, h); };
+    const jolt = h => { const k = h.f * life; if (h.lying) for (const [j, v] of [['RightUpperArm', [6, 0, 5]], ['LeftUpperArm', [5, 0, -6]], ['RightUpperLeg', [5, 0, 1]], ['LeftUpperLeg', [6, 0, -1]], ['Head', [7, 0, 0]]]) st[j].v = add(st[j].v, v, k); else { st.UpperTorso.v = add(st.UpperTorso.v, [-4.5, 0, 0], k); st.Head.v = add(st.Head.v, [-4, 0, 0], k); st.RightUpperArm.v = add(st.RightUpperArm.v, [-5, 0, 3], k); st.LeftUpperArm.v = add(st.LeftUpperArm.v, [-5, 0, -3], k); st.root.v[1] -= 9 * k * s; } };
+    if (loop) for (let t = -min(3, loop * 2) * 1; t < 0; t += 1 / 120) step(t, 1 / 120);
+    // Hinges do not bend backwards when they overshoot
+    const hinge = {}; for (const S of SIDES) { hinge[S + 'LowerArm'] = [min(0, ...tr[S + 'LowerArm'].map(k => k.x)), 400]; hinge[S + 'LowerLeg'] = [-400, max(0, ...tr[S + 'LowerLeg'].map(k => k.x))]; } const beast = !isHuman(actor);
+    const wave = f => loop ? max(1, Math.round(f * loop)) / loop : f, breath = wave(.29), shift = wave(.11), drift = wave(.19), out = Object.fromEntries([...J, 'root'].map(j => [j, []]));
+    const four = beast && /beast/.test(Models.all[actor.model]?.opt.type); let now = 0, busy = 1, way = 0, was = 0; const kick = hits.slice();
+    for (const t of T) {
+      while (now < t - 1e-7) { const c = cuts.find(c => c > now + 1e-7 && c <= t + 1e-7), h = min(1 / 120, (c || t) - now); if (h > 1e-7) step(now, h); now += h; if (c && now >= c - 1e-6) { now = max(now, c); reset(c); } if (kick[0] && now >= kick[0].t) jolt(kick.shift()); }
+      const q = {}; for (const j of J) q[j] = st[j].q; let p = st.root.p.slice(); if (!loop) p[1] = max(p[1], min(rootAt(t)[1], rootAt(t + .1)[1]) - .4 * s); for (const j in hinge) { const e = deg(q[j]), [a, b] = hinge[j]; if (abs(e[1]) < 60 && abs(e[2]) < 60 && (e[0] < a || e[0] > b) && abs(e[0]) < 90) q[j] = eul(clamp(e[0], a, b), e[1], e[2]); }
+      const turn = (j, x, y, z) => q[j] = qm(q[j], eul(x, y, z)), S0 = stand.length ? stand[clamp(find(stand, t), 0, stand.length - 1)] : null, i = stand.length ? clamp(find(stand, t), 0, stand.length - 1) : 0, S1 = stand[i + 1], u = S1 ? clamp((t - S0.t) / (S1.t - S0.t), 0, 1) : 0, mixK = f => S0 ? (f(S0) ? 1 : 0) + ((S1 ? f(S1) : f(S0)) - (f(S0) ? 1 : 0)) * smooth(0, 1, u) : 0, floor = mixK(k => k.ground), flat = mixK(k => k.lying);
+      // held poses breathe, moving ones do not
+      const act = len(st.UpperTorso.v) + len(st.LowerTorso.v) + .5 * (len(st.RightUpperArm.v) + len(st.LeftUpperArm.v)) + len(st.root.v) / (3 * s); busy += ((1 - smooth(.25, 2.6, act)) - busy) * (loop ? 1 : .14); const calm = loop ? 1 - smooth(1, 4, act) : busy, B = sin(TAU * breath * t + ph), C = sin(TAU * shift * t + ph * 2), E = sin(TAU * drift * t + ph * 3), k = calm * life * (beast ? .5 : 1);
+      const hv = [st.root.v[0] / s, 0, st.root.v[2] / s], ha = [st.root.a[0] / s, 0, st.root.a[2] / s], g = beast ? .3 : max(.25, floor) * (1 - flat), leanX = clamp(ha[2] * .07 + hv[2] * .3, -17, 13) * g * life, leanZ = clamp(-ha[0] * .06 - hv[0] * .3, -13, 13) * g * life;
+      turn('LowerTorso', leanX * .45, C * 1.6 * k, leanZ * .45 + (floor > .5 ? C * .9 * k : 0)); turn('UpperTorso', B * 2.1 * k + leanX * .55, -C * 1.1 * k + E * .8 * k, leanZ * .55 - C * .7 * k); turn('Head', -B * 1.1 * k - leanX * .6 + E * .9 * k, C * 2.4 * k + E * 1.2 * k, -leanZ * .5);
+      if (!beast) for (const S of SIDES) { const m = S == 'Right' ? 1 : -1, x = sin(TAU * breath * t + ph - .7 - m * .25); turn(S + 'UpperArm', x * 1.3 * k + clamp(ha[2] * .1, -22, 22) * g * life, 0, m * (1.1 + B) * 1 * k); turn(S + 'LowerArm', max(0, 1 + x) * 1.6 * k, 0, 0); turn(S + 'Hand', sin(TAU * breath * t + ph - 1.4) * 2.2 * k, 0, 0); }
+      const Pn = plans[i]; if (Pn?.run && S1) { const c = Pn.phase(t), on = smooth(0, 1, c) * smooth(0, 1, Pn.phase(1e9) - c) * Pn.run * life, sw = cos(PI * c) * (Pn.first == 'Right' ? 1 : -1); for (const S of SIDES) { const m = S == 'Right' ? 1 : -1; q[S + 'UpperArm'] = slerp(q[S + 'UpperArm'], eul(sw * m * 46, 0, m * 9), on * .75); q[S + 'LowerArm'] = slerp(q[S + 'LowerArm'], eul(78, 0, 0), on * .7); } turn('UpperTorso', -5 * on, sw * -9 * on, 0); turn('LowerTorso', 0, sw * 7 * on, 0); p[1] -= .1 * on * s; }
+      if (four) { const v = hypot(hv[0], hv[2]), on = smooth(2, 11, v) * (1 - smooth(32, 48, v)) * life; way += v * (t - was); was = t; if (on > .01) { const g = way * TAU / 9.5; for (const S of SIDES) { const m = S == 'Right' ? .35 : -.35, a = sin(g + m), b = sin(g + 2.5 + m); turn(S + 'UpperArm', a * 34 * on, 0, 0); turn(S + 'LowerArm', -max(0, cos(g + m)) * 52 * on, 0, 0); turn(S + 'UpperLeg', b * 34 * on, 0, 0); turn(S + 'LowerLeg', -max(0, cos(g + 2.5 + m)) * 48 * on, 0, 0); } turn('LowerTorso', sin(g + .8) * 5 * on, 0, 0); turn('Head', -sin(g + .8) * 6 * on, 0, 0); p[1] += (.18 + sin(g + 2) * .2) * on * s; } } // four legs gallop
+      if (!beast && S0 && floor < .6 && flat < .6) { const fly = (1 - floor) * (1 - flat) * min(1, len(st.root.v) / (26 * s) + .12) * life; for (const S of SIDES) { const m = S == 'Right' ? 1 : 0; turn(S + 'UpperArm', sin(t * 13 + m * 2.4 + ph) * 13 * fly, 0, cos(t * 11 + m * 1.7) * 10 * fly); turn(S + 'UpperLeg', sin(t * 10.5 + m * 3 + ph) * 12 * fly, 0, 0); turn(S + 'LowerLeg', -(1 + sin(t * 12 + m * 2.2)) * 8 * fly, 0, 0); } }
+      if (floor > .02 && !beast) { p[1] += (B - 1) * .035 * k * s * floor; p[0] += C * .07 * k * s * floor; p[2] += E * .03 * k * s * floor; } p[1] += bounce(t);
+      if (R.legs) {
+        const f = SIDES.map(S => footAt(S, t)); let drop = 0;
+        // sink until both standing feet can be reached
+        if (!R.r6) for (let n = 0; n < 2; n++) { const o = fk(R, q, p); SIDES.forEach((S, i) => { const z = f[i]; if (!z || z.w < .02) return; const [, , uh, uc] = R.T[S + 'UpperLeg'], [, , lk, lc] = R.T[S + 'LowerLeg'], [, , fa, fc] = R.T[S + 'Foot'], hip = add(o.LowerTorso[0], rot(o.LowerTorso[1], uh)), an = add(z.p, rot(z.q, fc)), reach = (len(sub(lk, uc)) + len(sub(fa, lc))) * .992, h = hypot(an[0] - hip[0], an[2] - hip[2]), need = hip[1] - an[1] - sqrt(max(.2 * s * s, reach * reach - h * h)); if (need > 0) drop = max(drop, min(.32 * s, need) * z.w * (z.air ? .25 : 1)); }); if (!n) { p[1] -= drop; const d0 = drop; drop = 0; if (!d0) break; } else p[1] -= min(drop, .1 * s); }
+        SIDES.forEach((S, i) => { if (f[i] && f[i].w > .001) solve(S, q, p, f[i], f[i].w); });
+        if (!R.r6) for (const S of SIDES) { const o = fk(R, q, p), n = S + 'Foot', y = lowest(R, o, [n]) - R.floor; if (y < -.02 * s) solve(S, q, p, { p: add(o[n][0], [0, -y, 0]), q: o[n][1] }, 1); }
+        // nothing goes through the floor
+        const all = R.r6 ? ['Torso', 'Head', 'Right Arm', 'Left Arm'] : ['LowerTorso', 'UpperTorso', 'Head', 'RightLowerArm', 'LeftLowerArm', 'RightHand', 'LeftHand'], free = f.every(z => !z || z.w < .5); if (free && !actor.model) { const y = lowest(R, fk(R, q, p), [...all, ...SIDES.flatMap(leg)]); if (y < R.floor) p[1] += R.floor - y; }
+      }
+      for (const j of J) out[j].push(q[j]); out.root.push(p);
+    }
+    // ---- drop the frames that a straight line between their neighbours already gives
+    const thin = (V, err, tol) => { const keep = new Set([0, V.length - 1]), go = (a, b) => { let w = 0, m = -1; for (let i = a + 1; i < b; i++) { const e = err(V[a], V[b], (T[i] - T[a]) / (T[b] - T[a]), V[i]); if (e > w) { w = e; m = i; } } if (w > tol) { keep.add(m); go(a, m); go(m, b); } }; go(0, V.length - 1); return [...keep].sort((a, b) => a - b); }, res = {};
+    if (loop) for (const j in out) out[j][out[j].length - 1] = out[j][0];
+    for (const j of names) { const V = out[j]; res[j] = thin(V, (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(V[i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']); } for (const j of J) if (!res[j] && /Leg|Foot|Torso/.test(j) && R.legs) res[j] = thin(out[j], (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(out[j][i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']);
+    res.root = thin(out.root, (a, b, k, v) => len(sub(mix(a, b, k), v)), .012 * s).map(i => [R3(T[i]), ...out.root[i].map(R3), 'linear']); return res;
+  }
+  // Scenes are recompiled on every edit, so remember what was baked
+  const memo = new Map();
+  function polish(actor, raw, dur, opt) { if (actor.motion == 'exact' || !Object.keys(raw).length) return raw; const own = typeof Rig != 'undefined' && Rig.custom[Rig.key(actor)], k = JSON.stringify([actor.id, actor.rig, actor.scale, actor.model, actor.motion, dur, opt, raw, own ? Object.entries(own).map(([n, q]) => [n, q[1], q[2], q[3]]) : 0]); let r = memo.get(k); if (!r) { if (memo.size > 60) memo.delete(memo.keys().next().value); memo.set(k, r = bake(actor, raw, dur, opt)); } return JSON.parse(JSON.stringify(r)); }
+  Core.polish = polish; return { bake, polish };
+})();
+if (typeof module !== 'undefined') module.exports = Motion;
