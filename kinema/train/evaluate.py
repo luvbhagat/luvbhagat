@@ -203,7 +203,7 @@ def main():
     print(json.dumps(res, indent=1))
     if a.out:
         with open(a.out, "w") as f:
-            json.dump(dict(settings=dict(gen, n=a.n), results=res), f, indent=1)
+            json.dump(dict(settings=dict(sampler="distilled, %d steps, no guidance" % (len(k.fast) - 1) if a.fast else gen, n=a.n), results=res), f, indent=1)
 
 
 if __name__ == "__main__":

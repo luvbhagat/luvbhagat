@@ -1,0 +1,37 @@
+{
+ "settings": {
+  "sampler": "distilled, 4 steps, no guidance",
+  "n": 96
+ },
+ "results": {
+  "text to video+audio": {
+   "color": 1.0,
+   "shape": 0.865,
+   "motion": 0.938,
+   "camera": 0.927,
+   "sync": 0.699,
+   "sound": 0.833
+  },
+  "first frame to video": {
+   "color": 1.0,
+   "shape": 0.812,
+   "motion": 0.812,
+   "camera": 0.875,
+   "sync": 1.0,
+   "sound": 0.818,
+   "first_frame_psnr": 34.6
+  },
+  "reference to video (prompt never names colour or shape)": {
+   "color": 1.0,
+   "shape": 0.5,
+   "motion": 0.812,
+   "camera": 0.875,
+   "sync": 0.889,
+   "sound": 0.818
+  },
+  "two-shot": {
+   "shot1_color": 1.0,
+   "shot2_color": 0.969
+  }
+ }
+}
