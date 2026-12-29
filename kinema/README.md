@@ -48,8 +48,8 @@ Without `--caption`, put the caption for `name.mp4` in `name.txt` beside it.
 
 ```bash
 python -m kinema.train.vae      --out runs/nano --minutes 9       # codec
-python -m kinema.train.dit      --out runs/nano --minutes 45      # audio-video transformer
-python -m kinema.train.distill  --ckpt runs/nano --minutes 10     # 24 guided steps down to 4
+python -m kinema.train.dit      --out runs/nano --minutes 60      # audio-video transformer
+python -m kinema.train.distill  --ckpt runs/nano --minutes 14     # 24 guided steps down to 4
 python -m kinema.train.evaluate --ckpt runs/nano
 ```
 

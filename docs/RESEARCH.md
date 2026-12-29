@@ -55,11 +55,35 @@ Three things found while building it:
 1. **The codec can fail silently.** The first codec kept backdrops and erased every object, because absolute-error loss barely notices small
    objects. It reached 19 dB PSNR. Squared error, residual down- and upsampling and a better optimiser fixed it.
 2. **Muon beats AdamW by a wide margin at this size.** Overfitting four frames, Muon reached 34.5 dB in 106 steps; AdamW was near 21 dB
-   after 181. This is a small test and may not hold for a 10B model.
+   after 181 with the same network. This is a small test and may not hold for a 10B model.
 3. **A synthetic world makes progress measurable.** Every caption fixes the colour, motion and impact times, so prompt following and sound
    sync are read directly from pixels and waveform instead of guessed by another model.
 
-RESULTS_HERE
+## Results of the nano model
+
+Trained on 4 CPU cores: 9 minutes for the codec, 60 for the transformer (2,800 steps, 9.8M parameters), 14 for distillation. Scores are the
+share of clips where the property read from pixels and sound matches the prompt. Each prompt was drawn at random and not selected.
+
+| | Ground truth | Codec round trip | Text, 24 steps | Text, distilled 4 steps |
+|---|---|---|---|---|
+| Colour | 100% | 100% | 100% | 100% |
+| Motion | 100% | 95% | 93% | 94% |
+| Camera | 100% | 94% | 91% | 93% |
+| Shape | 100% | 93% | 86% | 86% |
+| Impact sound within 0.1 s of the visible bounce | 100% | 100% | 78% | 70% |
+| Right background sound | 100% | 100% | 89% | 83% |
+
+96 prompts per column. The codec round trip is the practical ceiling, so most remaining picture errors come from the codec.
+
+| Other modes, 24 steps | Colour | Shape | Motion | Camera | Clips |
+|---|---|---|---|---|---|
+| Start frame to video | 100% | 88% | 81% | 88% | 16 |
+| Reference image, prompt never names colour or shape | 100% | 62% | 81% | 88% | 16 |
+| Two shots in one clip | 100% / 100% | | | | 32 |
+
+With 16 clips, one clip moves a score by 6 points. Weak spots: shape from a reference image, and sound timing. The prompts come from the same
+44-word grammar as the training data, so this shows the method works; it says nothing about photoreal quality. Raw numbers:
+[eval-nano.json](eval-nano.json) and [eval-nano-fast.json](eval-nano-fast.json).
 
 ## Open weights worth building on
 

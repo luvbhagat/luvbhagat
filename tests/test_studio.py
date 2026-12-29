@@ -180,6 +180,9 @@ def test_nano_planner_stays_in_vocabulary():
     p = director.plan_for_nano("A blue triangle circles, then a green ball bounces in the desert", 2)
     assert "blue triangle" in p.shots[0].prompt and "green ball" in p.shots[1].prompt
     assert "circles" in p.shots[0].prompt and all("desert" in s.prompt for s in p.shots)
+    q = director.plan_for_nano("At night a red ball bounces. A ring circles while a siren plays. A square moves up, camera pans left", 3).shots
+    assert [s.prompt.split(", ", 1)[1] for s in q] == ["static camera, silence", "static camera, a siren plays", "camera pans left, silence"]
+    assert all("night" in s.prompt for s in q)
     assert not any(WordTokenizer(W.VOCAB, 32).unknown(s.prompt) for s in p.shots)
 
 

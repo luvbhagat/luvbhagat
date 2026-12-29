@@ -112,24 +112,33 @@ def plan_for_nano(brief, shots):
     verbs = {"bounc": "bounces", "circl": "circles", "orbit": "circles", "left": "moves left", "right": "moves right",
              "up": "moves up", "ris": "moves up", "down": "moves down", "fall": "moves down", "still": "stays still"}
     whole = brief.lower()
-    # one clause per subject: "a blue star circles, then a green ball bounces" is two
-    clauses = [c for c in re.split(r"[.,;\n]|\bthen\b|\band\b", whole) if any(re.search(rf"\b{w}", c) for w in (*W.COLORS, *W.SHAPES))] or [whole]
+    # one clause per subject: "a blue ring circles, then a green ball bounces" is two. Fragments without a subject
+    # ("camera pans left") belong to the subject before them.
+    subject = re.compile(rf"\b({'|'.join([*W.COLORS, *W.SHAPES])})")
+    clauses = []
+    for part in re.split(r"[.,;\n]|\bthen\b|\band\b", whole):
+        if subject.search(part) or not clauses:
+            clauses.append(part)
+        else:
+            clauses[-1] += " " + part
+    if len(clauses) > 1 and not subject.search(clauses[0]):
+        clauses[1] = clauses.pop(0) + " " + clauses[0]
 
-    def find(options, clause, default):
-        for text in (clause, whole):            # an attribute given elsewhere in the brief applies to every shot
+    def find(options, clause, default, share=True):
+        for text in (clause, whole) if share else (clause,):     # a place or size named once applies to every shot
             hits = sorted((text.find(k), v) for k, v in options.items() if re.search(rf"\b{re.escape(k)}", text))
             if hits:
                 return hits[0][1]
         return default
 
     same = lambda xs: {x: x for x in xs}
-    sound = "a siren plays" if "siren" in whole else "a low hum plays" if "hum" in whole else "silence"
+    sounds = {"siren": "a siren plays", "hum": "a low hum plays"}
     out = []
     for i in range(shots):
         c = clauses[i % len(clauses)]
         s = W.Shot(find(same(W.COLORS), c, "red"), find(same(W.SHAPES), c, "ball"),
                    find(verbs, c, ("bounces", "circles", "moves right")[i % 3]), find(same(W.SIZES), c, "large"),
-                   find(same(W.BACKDROPS), c, "night"), find(same(W.CAMERAS), c, "static camera"), sound)
+                   find(same(W.BACKDROPS), c, "night"), find(same(W.CAMERAS), c, "static camera", share=False), find(sounds, c, "silence", share=False))
         out.append(PlannedShot(title=f"{s.color} {s.shape}", prompt=s.caption(), camera="", sound="", seconds=2, link="cut"))
     return Plan(title=short_title(brief), style="", characters=[], shots=out)
 
