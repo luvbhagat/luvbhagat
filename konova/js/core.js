@@ -378,6 +378,8 @@ const Core = (() => {
   fx('speedlines', 'Scene', .5, 'Anime speed lines rushing in from the edges of the screen.', { count: n(46, 8, 90, 1), hole: n(.5, .1, .95, .05, 'size of the clear middle'), color: c('#ffffff') }, (o, X) => X.sc({ m: 'lines', n: o.count, hole: o.hole, c: o.color, ac: [0, 0, .1, 1, .8, .9, 1, 0] }));
 
   // ------------------------------------------------------------------ characters
+  // Bones only some imported bodies have, and what each hangs on
+  const EXTRA = { Jaw: 'Head', RightWing: 'UpperTorso', LeftWing: 'UpperTorso', Tail1: 'LowerTorso', Tail2: 'Tail1', Tail3: 'Tail2' };
   const J = ['LowerTorso', 'UpperTorso', 'Head', 'RightUpperArm', 'RightLowerArm', 'RightHand', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot', 'LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot'];
   // part: [parent, size, joint in parent space, joint in own space, joint name, colour slot]
   const R15 = { HumanoidRootPart: [null, [2, 2, 1]], LowerTorso: ['HumanoidRootPart', [2, .4, 1], [0, -.8, 0], [0, 0, 0], 'Root', 'torso'], UpperTorso: ['LowerTorso', [2, 1.6, 1], [0, .2, 0], [0, -.8, 0], 'Waist', 'torso'], Head: ['UpperTorso', [1.2, 1.2, 1.2], [0, .8, 0], [0, -.6, 0], 'Neck', 'skin'] };
@@ -528,6 +530,6 @@ ${Sfx.SPEC}
 EFFECTS (param: range=default):
 ${f}`;
   }
-  const self = { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3, HITS }; return self;
+  const self = { D, Ease, curve, clamp, RNG, FX, TEX, POSES, LOOKS, RIGS, R6ROT, R6PART, J, EXTRA, clean, cleanEffect, cleanParam, cleanPose, compile, seg, aiSpec, copy, hex, mix, R3, HITS }; return self;
 })();
 if (typeof module !== 'undefined') module.exports = Core;

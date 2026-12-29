@@ -92,6 +92,8 @@ label("Rig a character: select the model whose parts came from the Konova mesh s
 local R15 = {
 	LowerTorso = { "HumanoidRootPart", "Root", 0 }, UpperTorso = { "LowerTorso", "Waist", -1 }, Head = { "UpperTorso", "Neck", -1 },
 }
+-- Jaws, wings and tails, for creatures that have them
+local EXTRA = { Jaw = "Head", RightWing = "UpperTorso", LeftWing = "UpperTorso", Tail1 = "LowerTorso", Tail2 = "Tail1", Tail3 = "Tail2" }
 local R6 = { Torso = { "HumanoidRootPart", "RootJoint", 0 }, Head = { "Torso", "Neck", -1 } }
 for _, s in { "Right", "Left" } do
 	R15[s .. "UpperArm"], R15[s .. "LowerArm"], R15[s .. "Hand"] = { "UpperTorso", s .. "Shoulder", 1 }, { s .. "UpperArm", s .. "Elbow", 1 }, { s .. "LowerArm", s .. "Wrist", 1 }
@@ -109,10 +111,30 @@ local function rig(kind)
 		if d:IsA("BasePart") and spec[d.Name] then parts[d.Name] = d end
 	end
 	for name in spec do if not parts[name] then table.insert(missing, name) end end
-	if #missing > 0 then table.sort(missing); say("Missing parts for " .. kind .. ": " .. table.concat(missing, ", ")); return end
+	table.sort(missing)
+	local middle = parts.UpperTorso or parts.Torso
+	if not middle then say("Missing parts for " .. kind .. ": " .. table.concat(missing, ", ")); return end
+	spec = table.clone(spec)
+	for _, d in model:GetDescendants() do
+		local on = EXTRA[d.Name]
+		if on and d:IsA("BasePart") then
+			if kind == "R6" and string.find(on, "Torso") then on = "Torso" end
+			parts[d.Name], spec[d.Name] = d, { on, d.Name, 0 }
+		end
+	end
+	for name, info in spec do -- a tail that lost a piece hangs on the hips
+		if string.find(name, "Tail") and not parts[info[1]] then spec[name] = { if kind == "R6" then "Torso" else "LowerTorso", name, 0 } end
+	end
 	local recording = History:TryBeginRecording("Konova rig")
 	for _, d in model:GetDescendants() do
 		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then d:Destroy() end
+	end
+	-- A snake has no arms: parts it lacks become tiny invisible ones, so every rig is complete
+	local filled = {}
+	for _, name in missing do
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Transparency, p.CanCollide, p.CanQuery, p.Massless, p.CFrame, p.Parent = name, Vector3.one * 0.05, 1, false, false, true, middle.CFrame, model
+		parts[name], filled[name] = p, true
 	end
 	local body = parts.UpperTorso or parts.Torso
 	local hip = parts.LowerTorso or parts.Torso
@@ -134,7 +156,7 @@ local function rig(kind)
 		m.C0, m.C1 = parent.CFrame:ToObjectSpace(frame0), child.CFrame:ToObjectSpace(frame0)
 		m.Parent = if kind == "R6" then parent else child
 		child.Anchored, child.CanCollide, child.Parent = false, name == "Head" or string.find(name, "Torso") ~= nil, model
-		low = math.min(low, child.Position.Y - child.Size.Y / 2)
+		if not filled[name] then low = math.min(low, child.Position.Y - child.Size.Y / 2) end
 	end
 	root.Anchored = false
 	local hum = model:FindFirstChildOfClass("Humanoid") or Instance.new("Humanoid")
@@ -144,7 +166,7 @@ local function rig(kind)
 	if not hum:FindFirstChildOfClass("Animator") then Instance.new("Animator").Parent = hum end
 	model.PrimaryPart = root
 	if recording then History:FinishRecording(recording, Enum.FinishRecordingOperation.Commit) end
-	say(kind .. " rig ready. Open the Animation Editor and click it to check the joints.")
+	say(kind .. " rig ready. Open the Animation Editor and click it to check the joints." .. (if #missing > 0 then " Not in this model, so left empty: " .. table.concat(missing, ", ") .. "." else ""))
 end
 action("Rig as R15", function() rig("R15") end)
 action("Rig as R6", function() rig("R6") end)

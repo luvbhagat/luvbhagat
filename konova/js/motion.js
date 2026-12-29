@@ -142,7 +142,7 @@ const Motion = (() => {
     const jolt = h => { const k = h.f * life; if (h.lying) for (const [j, v] of [['RightUpperArm', [6, 0, 5]], ['LeftUpperArm', [5, 0, -6]], ['RightUpperLeg', [5, 0, 1]], ['LeftUpperLeg', [6, 0, -1]], ['Head', [7, 0, 0]]]) st[j].v = add(st[j].v, v, k); else { st.UpperTorso.v = add(st.UpperTorso.v, [-4.5, 0, 0], k); st.Head.v = add(st.Head.v, [-4, 0, 0], k); st.RightUpperArm.v = add(st.RightUpperArm.v, [-5, 0, 3], k); st.LeftUpperArm.v = add(st.LeftUpperArm.v, [-5, 0, -3], k); st.root.v[1] -= 9 * k * s; } };
     if (loop) for (let t = -min(3, loop * 2) * 1; t < 0; t += 1 / 120) step(t, 1 / 120);
     // Hinges do not bend backwards when they overshoot
-    const hinge = {}; for (const S of SIDES) { hinge[S + 'LowerArm'] = [min(0, ...tr[S + 'LowerArm'].map(k => k.x)), 400]; hinge[S + 'LowerLeg'] = [-400, max(0, ...tr[S + 'LowerLeg'].map(k => k.x))]; } const beast = !isHuman(actor);
+    const hinge = {}; for (const S of SIDES) { hinge[S + 'LowerArm'] = [min(0, ...tr[S + 'LowerArm'].map(k => k.x)), 400]; hinge[S + 'LowerLeg'] = [-400, max(0, ...tr[S + 'LowerLeg'].map(k => k.x))]; } const beast = !isHuman(actor); const snake = actor.model && typeof Models != 'undefined' ? Models.all[actor.model] : null, coil = snake?.m?.made == 'single' && snake.opt.type == 'single' && snake.opt.own !== false;
     const wave = f => loop ? max(1, Math.round(f * loop)) / loop : f, breath = wave(.29), shift = wave(.11), drift = wave(.19), out = Object.fromEntries([...J, 'root'].map(j => [j, []]));
     let now = 0, busy = 1, way = 0, was = 0, gait = 0; const kick = hits.slice();
     for (const t of T) {
@@ -168,6 +168,8 @@ const Motion = (() => {
         for (const l of kin) { const o = fk(R, q, p), e = add(o[l.end][0], rot(o[l.end][1], l.tip)); if (e[1] < R.floor - .03 * s && rot(o.LowerTorso[1], [0, 1, 0])[1] > .5) reach(l, q, p, [e[0], R.floor, e[2]], 1); }
         { const o = fk(R, q, p); if (rot(o.LowerTorso[1], [0, 1, 0])[1] > .5) p[1] += max(0, R.floor - min(...kin.map(l => add(o[l.end][0], rot(o[l.end][1], l.tip))[1]))); } // legs folded as far as they go
       }
+      if (coil) { const u = q.LowerTorso, l = hypot(u[1], u[3]) || 1, yaw = l < .05 ? I : [0, u[1] / l, 0, u[3] / l], tilt = qm(inv(yaw), u); q.LowerTorso = qm(yaw, slerp(I, tilt, .05)); if (R.r6) { q.UpperTorso = slerp(I, q.UpperTorso, .3); q.Head = qm(slerp(I, tilt, .4), q.Head); } else q.UpperTorso = qm(slerp(I, tilt, .75), q.UpperTorso); p[1] = max(p[1], R.floor - lowest(R, fk(R, q, [0, 0, 0]), ['LowerTorso', 'Torso'])); } // a coiled snake stays on its coil, the neck does the bending
+      else if (actor.model) { const o = fk(R, q, p), up = rot((o.LowerTorso || o.Torso)[1], [0, 1, 0])[1], lie = 1 - smooth(.2, .7, abs(up)); if (lie > 0) p[1] += max(0, R.floor - lowest(R, o, ['LowerTorso', 'UpperTorso', 'Torso', 'Head']) - .2 * s) * lie; } // thick bodies lie on the floor, not in it
       if (R.legs) {
         const f = SIDES.map(S => footAt(S, t)); let drop = 0;
         // sink until both standing feet can be reached
@@ -181,9 +183,21 @@ const Motion = (() => {
     }
     // ---- drop the frames that a straight line between their neighbours already gives
     const thin = (V, err, tol) => { const keep = new Set([0, V.length - 1]), go = (a, b) => { let w = 0, m = -1; for (let i = a + 1; i < b; i++) { const e = err(V[a], V[b], (T[i] - T[a]) / (T[b] - T[a]), V[i]); if (e > w) { w = e; m = i; } } if (w > tol) { keep.add(m); go(a, m); go(m, b); } }; go(0, V.length - 1); return [...keep].sort((a, b) => a - b); }, res = {};
-    if (loop) for (const j in out) out[j][out[j].length - 1] = out[j][0];
-    for (const j of names) { const V = out[j]; res[j] = thin(V, (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(V[i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']); } for (const j of J) if (!res[j] && /Leg|Foot|Torso|Arm/.test(j) && (R.legs || four)) res[j] = thin(out[j], (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(out[j][i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']);
+    const own = typeof Rig != 'undefined' && Rig.custom[Rig.key(actor)], add6 = own ? Object.keys(Core.EXTRA).filter(n => own[n]) : []; Object.assign(out, follow(add6, out, T, loop, s, ph, wave)); if (loop) for (const j in out) out[j][out[j].length - 1] = out[j][0];
+    for (const j of [...names, ...add6]) { const V = out[j]; res[j] = thin(V, (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(V[i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']); } for (const j of J) if (!res[j] && /Leg|Foot|Torso|Arm/.test(j) && (R.legs || four)) res[j] = thin(out[j], (a, b, k, v) => angle(slerp(a, b, k), v), .45).map(i => [R3(T[i]), ...deg(out[j][i]).map(x => Math.round(x * 10) / 10 || 0), 'linear']);
     res.root = thin(out.root, (a, b, k, v) => len(sub(mix(a, b, k), v)), .012 * s).map(i => [R3(T[i]), ...out.root[i].map(R3), 'linear']); return res;
+  }
+  // Jaw, wings and tail follow the body: they lag behind it, swing on, and keep a little life of their own
+  function follow(names, out, T, loop, s, ph, wave) {
+    const res = Object.fromEntries(names.map(n => [n, []])), S = Object.fromEntries(names.map(n => [n, [[0, 0], [0, 0], [0, 0]]])), P = out.root, soft = { yaw: 0, vy: 0, v: 0, act: 0 };
+    for (let pass = loop ? 0 : 1; pass < 2; pass++) T.forEach((t, i) => {
+      const a = i ? i - 1 : loop ? T.length - 2 : 0, b = i ? i : loop ? T.length - 1 : 0, h = max(1e-3, T[b] - T[a]), hips = out.LowerTorso, chest = out.UpperTorso, rate = q => a == b ? [0, 0, 0] : mul(log(qm(q[b], inv(q[a]))), 1 / h), w = rate(hips), c = rate(chest), n = rate(out.Head), d = a == b ? [0, 0, 0] : mul(sub(P[b], P[a]), 1 / h / s), k = 1 - Math.exp(-h * 14);
+      soft.yaw += (w[1] + c[1] * .4 - soft.yaw) * k; soft.vy += (d[1] - soft.vy) * k; soft.v += (hypot(d[0], d[2]) - soft.v) * k; soft.act += (len(c) + len(n) - soft.act) * k;
+      const up = smooth(.35, .8, abs(rot(hips[i], [0, 1, 0])[1])), air = smooth(.7, 2.4, P[i][1] / s) * up, look = deg(out.Head[i])[0] + deg(chest[i])[0] * .6, W = f => sin(TAU * wave(f) * t + ph), aim = {
+        Jaw: [-clamp((2.5 + 2 * W(.29)) * up + smooth(9, 32, look) * 25 + min(13, soft.act * 1.5), 0, 34), 0, 0],
+        Wing: [0, -clamp(soft.v * 1.1, 0, 30), (W(.36) * 6 + clamp(-soft.vy * 4.5, -34, 34) + W(2.4) * 30 * air + min(16, soft.act * 2.2)) * up - 30 * (1 - up)] };
+      for (const j of names) { const l = +j[4] - 1, wing = /Wing/.test(j), m = j[0] == 'L' ? -1 : 1, g = /Tail/.test(j) ? [(3 * sin(TAU * wave(.29) * t + ph - l * .7) + clamp(soft.vy * 3.4, -22, 22)) * up, sin(TAU * wave(.42) * t + ph - l * .9) * (6 + 3 * l) * up - clamp(soft.yaw * 7, -34, 34), 0] : wing ? [0, aim.Wing[1] * m, aim.Wing[2] * m] : aim.Jaw, f = TAU * (/Tail/.test(j) ? 2.1 - l * .4 : wing ? 4.5 : 5), z = /Tail/.test(j) ? .42 : .75, st = S[j], N = max(1, Math.ceil(h * 120)); if (i || pass) for (let q = 0; q < N && a != b; q++) st.forEach((x, e) => { x[1] += (f * f * (g[e] - x[0]) - 2 * z * f * x[1]) * h / N; x[0] += x[1] * h / N; }); if (pass) res[j].push(eul(...st.map((x, e) => j == 'Jaw' && !e ? clamp(x[0], -38, 0) : x[0]))); }
+    }); return res;
   }
   // Scenes are recompiled on every edit, so remember what was baked
   const memo = new Map();

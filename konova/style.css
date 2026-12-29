@@ -81,3 +81,6 @@ body[data-page=ui] #uistage{display:grid;place-items:center;background:linear-gr
 body[data-page] :is(#play,#rigbar,#last){display:none!important}body[data-page] #stage{padding-bottom:10px}
 @media(min-width:981px){body[data-left=model] #model,body[data-left=shots] #shots,body[data-left=ui] #ui{display:block}body[data-page] main{grid-template:"r l s" minmax(0,1fr)/78px 330px minmax(0,1fr)!important}body[data-page] :is(#dock,#edit,#time){display:none!important}#rail{overflow:auto;scrollbar-width:none}#rail button{flex:0 1 60px;min-height:48px}}
 @media(max-width:980px){body[data-tab=model] #model,body[data-tab=shots] #shots,body[data-tab=ui] #ui{display:block}#rail{overflow-x:auto;scrollbar-width:none}#rail button{flex:1 0 62px}#forgebar{gap:5px}#forgebar button{padding:0 9px;font-size:14px}#fstat{display:none}}
+.crs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.crs button{aspect-ratio:1;padding:0;background-color:#1c2233;background-position:center;background-size:cover;border-radius:12px;transition:transform .15s}
+.crs button:hover:not(:disabled){transform:scale(1.05)}

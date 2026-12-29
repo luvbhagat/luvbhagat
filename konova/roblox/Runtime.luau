@@ -99,6 +99,7 @@ end
 ---------------------------------------------------------------- characters
 local JOINTS = { "LowerTorso", "UpperTorso", "Head", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm",
 	"LeftHand", "RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" }
+local EXTRA = { "Jaw", "RightWing", "LeftWing", "Tail1", "Tail2", "Tail3" } -- only creatures have these
 -- On R6 a joint maps to one of six parts, with a height offset inside it.
 local R6 = { LowerTorso = { "Torso", 0 }, UpperTorso = { "Torso", 0 }, Head = { "Head", 0 }, HumanoidRootPart = { "HumanoidRootPart", 0 } }
 for _, side in { "Right", "Left" } do
@@ -117,6 +118,12 @@ end
 local function localPose(isR6, track, t)
 	local q, out = {}, {}
 	for _, j in JOINTS do q[j] = sampleJoint(track, j, t) end
+	for _, j in EXTRA do
+		if track[j] then
+			q[j] = sampleJoint(track, j, t)
+			out[j] = q[j]
+		end
+	end
 	local root = Vector3.zero
 	if track.root then
 		local a, z, u = segment(track.root, t, keyTime, keyEase)

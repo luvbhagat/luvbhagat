@@ -18,7 +18,7 @@ const Export = (() => {
     const sc = a.scale || 1, boxes = a.model && typeof Models != 'undefined' ? Models.boxes(a) : null, R = Rig.table(a), id = n => `P${a.id}_${n.replace(' ', '_')}`; let kids = ''; const world = Rig.fk({ ...a, pos: [0, 0, 0], yaw: 0 }, {}, 0), base = (sz, m, h, x = '') => P.v3('size', sz) + P.cf('CFrame', m) + P.col('Color3uint8', h) + P.b('Anchored', 0) + P.t('TopSurface', 0) + P.t('BottomSurface', 0) + P.t('Material', 256) + x;
     for (const n in R) {
       const [par, size, c0, c1, joint, slot] = R[n]; let sub = '';
-      if (par) { const tw = a.rig == 'R6' ? rot(R6ROT[joint]) : M4(); const props = P.cf('C0', T(c0).multiply(tw)) + P.cf('C1', T(c1).multiply(tw)) + P.ref('Part0', id(par)) + P.ref('Part1', id(n)); sub += item('Motor6D', joint, props); }
+      if (par) { const tw = a.rig == 'R6' && R6ROT[joint] ? rot(R6ROT[joint]) : M4(); const props = P.cf('C0', T(c0).multiply(tw)) + P.cf('C1', T(c1).multiply(tw)) + P.ref('Part0', id(par)) + P.ref('Part1', id(n)); sub += item('Motor6D', joint, props); }
       if (n == 'Head' && !boxes) sub += item('SpecialMesh', 'Mesh', P.t('MeshType', 0) + P.v3('Scale', [1.25, 1.25, 1.25])) + item('Decal', 'face', P.t('Face', 5) + '<Content name="Texture"><url>rbxasset://textures/face.png</url></Content>');
       const headSize = size.map(x => Math.max(.05, x));
       kids += item('Part', n, base(headSize, world[n], par ? a.colors[slot] : '#888888', P.f('Transparency', par && !boxes ? 0 : 1) + P.b('CanCollide', !par || /Torso|Head/.test(n))).replace(P.b('Anchored', 0), P.b('Anchored', !par)), sub, id(n));
@@ -33,7 +33,7 @@ const Export = (() => {
   // Baked at 20 poses a second, so every ease survives and the Animation Editor can still edit it.
   function keyframes(c, a, name) {
     const tr = c.anim[a.id]; if (!tr || !Object.keys(tr).length) return ''; const R = Rig.table(a), end = Math.max(...Object.values(tr).map(k => k[k.length - 1][0])), times = new Set([0, Core.R3(end)]); for (let t = 0; t < end; t += 1 / 20) times.add(Core.R3(t)); Object.values(c.raw[a.id]).forEach(k => k.forEach(q => times.add(Core.R3(Math.min(end, q[0])))));
-    const kf = [...times].sort((x, y) => x - y).map(t => { const L = Rig.localPose(a.rig, tr, t); const tree = n => { let m = M4(); if (L[n]) { m = M4().compose(L[n].p, L[n].q, new THREE.Vector3(1, 1, 1)); if (a.rig == 'R6') { const B = rot(R6ROT[R[n][4]]); m = B.clone().invert().multiply(m).multiply(B); } } return item('Pose', n, P.cf('CFrame', m) + P.f('Weight', L[n] ? 1 : 0) + P.t('EasingStyle', 0) + P.t('EasingDirection', 0), Object.keys(R).filter(k => R[k][0] == n).map(tree).join('')); }; return item('Keyframe', 'Keyframe', P.f('Time', t), tree('HumanoidRootPart')); }).join('');
+    const kf = [...times].sort((x, y) => x - y).map(t => { const L = Rig.localPose(a.rig, tr, t); const tree = n => { let m = M4(); if (L[n]) { m = M4().compose(L[n].p, L[n].q, new THREE.Vector3(1, 1, 1)); if (a.rig == 'R6' && R6ROT[R[n][4]]) { const B = rot(R6ROT[R[n][4]]); m = B.clone().invert().multiply(m).multiply(B); } } return item('Pose', n, P.cf('CFrame', m) + P.f('Weight', L[n] ? 1 : 0) + P.t('EasingStyle', 0) + P.t('EasingDirection', 0), Object.keys(R).filter(k => R[k][0] == n).map(tree).join('')); }; return item('Keyframe', 'Keyframe', P.f('Time', t), tree('HumanoidRootPart')); }).join('');
     return item('KeyframeSequence', name, P.b('Loop', 0) + P.t('Priority', 2), kf);
   }
   const safe = s => s.replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '_') || 'Scene';
