@@ -41,7 +41,7 @@ class TextConfig:
 
 # `nano` is the one trained in this repository. The others are the same code at sizes that need a GPU cluster.
 PRESETS = {
-    "nano": dict(vae=VAEConfig(), dit=DiTConfig(dim=192, depth=5, heads=4, audio_dim=96, audio_heads=4), text=TextConfig()),
+    "nano": dict(vae=VAEConfig(), dit=DiTConfig(dim=192, depth=5, heads=4, audio_dim=96, audio_heads=4), text=TextConfig(max_len=18)),
     "small": dict(vae=VAEConfig(base=96, z_dim=48, patch=4, res_blocks=2),
                   dit=DiTConfig(z_dim=48, dim=1536, depth=15, heads=12, window=8, audio_dim=768,
                                 audio_heads=12, text_dim=4096),
