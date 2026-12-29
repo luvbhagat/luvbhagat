@@ -51,6 +51,15 @@ Boss > choose a body, then add attacks from the list, describe one to AI, or use
 
 **Put the boss in my game** downloads a folder for `ReplicatedStorage`: the rigged boss, attacks, entrance, defeat, health bar, and a server script that chases players, picks attacks in range, deals damage, gets angry at half health and respawns. Place a part named `KonovaBossSpawn` where it should stand. Settings are in the `Config` module. Clicking near the boss hurts it for testing; set `TestPunch = false` once you have weapons.
 
+## 3D models
+
+The Model page runs the Meshwright engine (`js/meshwright.js`, ported to plain scripts). Describe a model or add a picture, start from clay, or open a ready-made one. Sculpt with brushes (grab, build up, dig, smooth, flatten, pinch, crease, paint), change colours, then use it as a character, enemy or boss. It is baked to one mesh with one 2048 texture. Roblox takes at most 20,000 triangles per mesh; the rig splits a character into parts, so most models fit. For a one-piece import, pick the Light detail.
+
+## Pictures and game UI
+
+- Pictures: thumbnails (1920 x 1080), icons (1024 x 1024), and a line-up of up to 8 characters as a picture or a 6 second clip.
+- Game UI: shop, HUD, daily rewards, index, rebirth, trade, battle and summon screens. Save, then in Studio right-click StarterGui > Insert from File. Buttons only print their name until you connect your code in the `Buttons` script. Icons are emoji.
+
 ## AI
 
 On claude.ai the page uses the viewer's own Claude account. Opened as a file, use *Copy prompt* and *Use this answer* with any assistant. AI only returns scene data, never code, and `Core.clean` drops anything invalid.
@@ -68,8 +77,11 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/skin.js`, `js/powers.js` | Skeleton guess, joint weights, bending; power ideas |
 | `js/view.js`, `js/rig.js` | Preview and joint maths |
 | `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh import and splitting, `.rbxmx` writer |
+| `js/meshwright.js`, `js/clay.js`, `js/forge.js` | Model engine; triangle reduction, brushes and texture bake; the Model page |
+| `js/shots.js`, `js/uikit.js` | Pictures page, Game UI page and its `.rbxmx` writer |
+| `js/shapes.js`, `js/textures.js` | 3D effect meshes and baked fire and smoke sheets |
 | `js/models.js`, `js/boss.js` | Imported character library, boss attacks and fight builder |
 | `roblox/*.luau` | What runs in Roblox. Run `node build.js` after editing |
-| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/rig.js`, `test/ai.js` | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
+| `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/rig.js`, `test/ai.js`, `test/studio.js` (parts: model, shots, ui) | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
 
 Not yet checked inside Roblox Studio itself: final look, the plugin's buttons, sound playback, avatar loading and the client/server scripts. The boss scripts were run outside Studio against a simulated player.
