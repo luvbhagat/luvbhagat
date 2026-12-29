@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install PyTorch (CPU build, no CUDA download)
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Kinema
+        run: pip install -e ".[hosted,wan,dev]"
+      - name: Run tests
+        run: python -m pytest -q

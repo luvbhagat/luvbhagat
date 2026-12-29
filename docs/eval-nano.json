@@ -1,0 +1,56 @@
+{
+ "settings": {
+  "steps": 24,
+  "guidance": 4.0,
+  "av_guidance": 0.0,
+  "fast": false,
+  "n": 96
+ },
+ "results": {
+  "oracle on ground truth": {
+   "color": 1.0,
+   "shape": 1.0,
+   "motion": 1.0,
+   "camera": 1.0,
+   "sync": 1.0,
+   "sound": 1.0
+  },
+  "after VAE + mel round trip": {
+   "color": 1.0,
+   "shape": 0.927,
+   "motion": 0.948,
+   "camera": 0.938,
+   "sync": 1.0,
+   "sound": 1.0
+  },
+  "text to video+audio": {
+   "color": 1.0,
+   "shape": 0.865,
+   "motion": 0.927,
+   "camera": 0.906,
+   "sync": 0.78,
+   "sound": 0.894
+  },
+  "first frame to video": {
+   "color": 1.0,
+   "shape": 0.875,
+   "motion": 0.812,
+   "camera": 0.875,
+   "sync": 0.778,
+   "sound": 0.909,
+   "first_frame_psnr": 34.6
+  },
+  "reference to video (prompt never names colour or shape)": {
+   "color": 1.0,
+   "shape": 0.625,
+   "motion": 0.812,
+   "camera": 0.875,
+   "sync": 1.0,
+   "sound": 0.727
+  },
+  "two-shot": {
+   "shot1_color": 1.0,
+   "shot2_color": 1.0
+  }
+ }
+}

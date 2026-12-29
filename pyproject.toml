@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kinema"
+version = "0.1.0"
+description = "An AI video studio with its own trainable audio-video diffusion transformer"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.4", "numpy", "pillow", "safetensors", "fastapi", "uvicorn", "python-multipart", "pydantic>=2", "anthropic>=2"]
+
+[project.optional-dependencies]
+wan = ["diffusers>=0.36", "transformers>=4.51", "accelerate", "peft", "ftfy", "sentencepiece"]
+hosted = ["fal-client"]
+dev = ["pytest", "httpx"]
+
+[project.scripts]
+kinema-studio = "kinema.studio.app:main"
+
+[tool.setuptools.packages.find]
+include = ["kinema*"]
+
+[tool.setuptools.package-data]
+"kinema.studio" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests", "."]
