@@ -249,6 +249,8 @@ local function ramp(h, main, edge, mat)
 	if h < 0.65 then return edge:Lerp(main, h / 0.65) end
 	return main:Lerp(Color3.new(1, 1, 1), (math.min(1, h) - 0.65) / 0.35 * 0.7)
 end
+-- Glowing ribbons thin out towards their cool edges, like flame does
+local function feather(h, mat) return if mat == "neon" or mat == nil then math.clamp(0.25 + h * 1.3, 0, 1) else 1 end
 local function shapeData(name)
 	local folder = script:FindFirstChild("Meshes")
 	local module = folder and folder:FindFirstChild(name)
@@ -259,21 +261,28 @@ local function buildShape(p, data)
 	local mesh = service:CreateEditableMesh()
 	local main = if p.mat == "rock" or p.mat == "black" then Color3.new(1, 1, 1) else color(p.c)
 	local edge = if p.c2 then color(p.c2) else main:Lerp(Color3.new(), 0.55)
-	local ids, shade, tints = {}, {}, {}
+	local ids, shade, tints, uvs = {}, {}, {}, {}
+	local skin = Textures.surface(p.mat)
 	for i = 1, #data.h do
 		ids[i] = mesh:AddVertex(V(data.v[i * 3 - 2], data.v[i * 3 - 1], data.v[i * 3]) / 1000)
 		local h = data.h[i]
-		if not tints[h] then tints[h] = mesh:AddColor(ramp(h / 20, main, edge, p.mat), 1) end
+		if not tints[h] then tints[h] = mesh:AddColor(ramp(h / 20, main, edge, p.mat), feather(h / 20, p.mat)) end
 		shade[i] = tints[h]
+		if skin and data.u then uvs[i] = mesh:AddUV(Vector2.new(data.u[i * 2 - 1] / 300, data.u[i * 2] / 100)) end
 	end
 	local both = p.mat ~= "rock" and p.mat ~= "glass" -- glowing shells are seen from inside too
 	for i = 1, #data.t, 3 do
 		local a, b, c = data.t[i], data.t[i + 1], data.t[i + 2]
-		mesh:SetFaceColors(mesh:AddTriangle(ids[a], ids[b], ids[c]), { shade[a], shade[b], shade[c] })
-		if both then mesh:SetFaceColors(mesh:AddTriangle(ids[a], ids[c], ids[b]), { shade[a], shade[c], shade[b] }) end
+		for side = 1, if both then 2 else 1 do
+			if side == 2 then b, c = c, b end
+			local face = mesh:AddTriangle(ids[a], ids[b], ids[c])
+			mesh:SetFaceColors(face, { shade[a], shade[b], shade[c] })
+			if skin and data.u then mesh:SetFaceUVs(face, { uvs[a], uvs[b], uvs[c] }) end
+		end
 	end
 	local part = service:CreateMeshPartAsync(Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 	part.Color = Color3.new(1, 1, 1) -- the colours are in the mesh
+	if skin then part.TextureID = skin end
 	return part
 end
 local function shapeKey(p) return if p.mat == "rock" or p.mat == "black" then p.sh .. p.mat else p.sh .. p.c .. (p.c2 or "") .. (p.mat or "") end
@@ -290,6 +299,8 @@ local function shape(p)
 		if own and own:IsA("MeshPart") then
 			local copy = own:Clone()
 			copy.Color = color(p.c)
+			local skin = Textures.surface(p.mat)
+			if skin then copy.TextureID = skin end
 			found = { part = copy, size = vec(data.s), mid = vec(data.o), tint = plain }
 		else
 			local ok, part = pcall(buildShape, p, data)
@@ -330,7 +341,9 @@ function Make.pr(run, p)
 	if p.sh == "ball" then part.Shape = Enum.PartType.Ball elseif p.sh == "cyl" then part.Shape = Enum.PartType.Cylinder end
 	part.Material = if simple and simple[1] == "Ball" then Enum.Material.ForceField else MATERIAL[p.mat] or Enum.Material.SmoothPlastic
 	if not mesh or mesh.tint then part.Color = color(p.c) end
-	local base = if p.mat == "glass" then 0.18 else 0
+	local water = p.mat == "glass" and (string.find(p.sh, "^crown") or string.find(p.sh, "^wave"))
+	local base = if water then 0.4 elseif p.mat == "glass" then 0.18 else 0
+	if water then part.Reflectance = 0.12 end
 	local s = p.s
 	return function(u, life)
 		local cf, length = run:frame(p, u)
@@ -358,7 +371,7 @@ function Make.pr(run, p)
 		if p.sh == "cyl" then size, cf = V(size.Y, size.X, size.Z), cf * CFrame.Angles(0, 0, math.pi / 2) end -- Roblox cylinders lie on X
 		if not BASIC[p.sh] then cf, size = cf * CF(mid * size), size * grow end
 		part.Size, part.CFrame = size:Max(V(0.05, 0.05, 0.05)), cf
-		part.Transparency = if p.ac then 1 - curve(p.ac, u) else base
+		part.Transparency = if water then 1 - 0.6 * curve(p.ac or 1, u) elseif p.ac then 1 - curve(p.ac, u) else base
 	end
 end
 
@@ -367,8 +380,9 @@ function Make.pt(run, p)
 	local e = Instance.new("ParticleEmitter")
 	e.Enabled, e.LightInfluence, e.LockedToPart = false, 0, false
 	e.Texture = Textures.particle(p.tex)
-	if Textures.sheet(p.tex) then e.FlipbookLayout, e.FlipbookMode = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot end
+	if Textures.sheet(p.tex) then e.FlipbookLayout, e.FlipbookMode = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot; e.FlipbookBlendFrames = true end
 	e.Color, e.LightEmission = gradient(p.cols), p.emis or 1
+	if p.emis and p.emis < 0.2 and Textures.sheet(p.tex) then e.LightInfluence = 0.6 end -- smoke and spray catch the light of the fire next to them
 	e.Size, e.Transparency = sequence(p.size, function(x) return x end), sequence(p.alpha or 1, function(x) return 1 - math.clamp(x, 0, 1) end)
 	e.Lifetime, e.Speed = NumberRange.new(p.life[1], p.life[2]), NumberRange.new(p.speed[1], p.speed[2])
 	e.Drag, e.TimeScale = p.drag or 0, math.clamp(Runtime.Speed, 0, 1)
@@ -417,6 +431,19 @@ local PROFILE = {
 local function hash(a, b)
 	local s = math.sin(a * 127.1 + b * 311.7) * 43758.5453
 	return s - math.floor(s)
+end
+-- Lightning: noise in four octaves, big bends first and small kinks on top. The preview has the same function.
+local function bolt(k, tick, seed)
+	local v, a, f = 0, 1, 2.6
+	for o = 0, 3 do
+		local x = k * f + o * 3.7
+		local i = math.floor(x)
+		local q = x - i
+		v += (hash(tick + i * 7.3, seed + o * 5) * (1 - q) + hash(tick + (i + 1) * 7.3, seed + o * 5) * q - 0.5) * a
+		a *= 0.52
+		f *= 2.4
+	end
+	return v
 end
 -- Point s along a creature's body, offset up by y and sideways by z
 local function spinePoint(sp, s, y, z, life, u)
@@ -502,8 +529,8 @@ function Make.ln(run, p)
 					z *= length
 					if p.jit then
 						local e, seed = math.sin(math.pi * math.clamp(q / last, 0, 1)) ^ 0.5 * p.jit, p.sd or 1
-						x += (hash(jt + a * 7.3, seed) - 0.5) * 2 * e
-						y += (hash(jt * 1.7 + a * 3.1, seed + 9) - 0.5) * 2 * e
+						x += bolt(q / last, jt, seed) * 1.7 * e
+						y += bolt(q / last, jt, seed + 29) * 1.7 * e
 					end
 					pos[i] = V(x, y, z) * sc
 				end
@@ -514,6 +541,7 @@ function Make.ln(run, p)
 				local k0, k1 = (idx[i] / last - d0) / span, (idx[i + 1] / last - d0) / span
 				local on = alpha > 0.004 and k1 > 0 and k0 < 1 and d1 > d0
 				local w0, w1 = w * profile(math.clamp(k0, 0, 1)), w * profile(math.clamp(k1, 0, 1))
+				if p.jit then w0 *= 0.55 + 0.9 * hash(jt + idx[i], 3); w1 *= 0.55 + 0.9 * hash(jt + idx[i + 1], 3) end
 				if p.flat then
 					local a, b = cf * pos[i], cf * pos[i + 1]
 					local long = (b - a).Magnitude

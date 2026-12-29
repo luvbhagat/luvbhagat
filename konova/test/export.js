@@ -9,7 +9,8 @@ const all = [...Presets, ...mixes, every].map(Core.clean), exp = {};
 for (const s of all) {
   const c = Core.compile(s); if (JSON.stringify(c.prims, (k, v) => typeof v == 'number' && !isFinite(v) ? 'BAD' : v).includes('BAD')) throw Error('non-finite number in ' + s.name);
   if (JSON.stringify(Core.clean(Core.copy(s))) != JSON.stringify(s)) throw Error('clean() is not stable for ' + s.name);
-  const n = Export.safe(s.name), x = Export.scene(s); fs.writeFileSync(`${out}/${n}.rbxmx`, x); console.log(n.padEnd(22), 'primitives', String(c.prims.length).padStart(4), ' file', Math.round(x.length / 1024) + ' KB', ' compiled', Math.round(JSON.stringify(c.prims).length / 1024) + ' KB');
+  const n = Export.safe(s.name), x = Export.scene(s, n.length % 2 ? { surface: '1', splash: '2', fire: '3', puff: '4', beam: '5' } : {}); // every other scene with uploaded textures
+  fs.writeFileSync(`${out}/${n}.rbxmx`, x); console.log(n.padEnd(22), 'primitives', String(c.prims.length).padStart(4), ' file', Math.round(x.length / 1024) + ' KB', ' compiled', Math.round(JSON.stringify(c.prims).length / 1024) + ' KB');
   exp[n] = [.3, 1.13, 2.4, 3.55].flatMap(t => c.actors.map(a => { const w = Rig.fk(a, c.anim[a.id], t), o = {}; for (const k in w) { const e = w[k].elements; o[k] = [e[12], e[13], e[14], e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]].map(q => +q.toFixed(4)); } return { t, id: a.id, parts: o }; }));
 }
 fs.writeFileSync(`${out}/expected.json`, JSON.stringify(exp)); fs.writeFileSync(`${out}/plugin.rbxmx_`, Export.plugin());

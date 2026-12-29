@@ -79,9 +79,11 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/app.js`, `js/ai.js`, `js/mesh.js`, `js/export.js` | Editor, AI, mesh import and splitting, `.rbxmx` writer |
 | `js/meshwright.js`, `js/clay.js`, `js/forge.js` | Model engine; triangle reduction, brushes and texture bake; the Model page |
 | `js/shots.js`, `js/uikit.js` | Pictures page, Game UI page and its `.rbxmx` writer |
-| `js/shapes.js`, `js/textures.js` | 3D effect meshes and baked fire and smoke sheets |
+| `js/shapes.js`, `js/textures.js` | 3D effect meshes and baked fire, smoke and water sheets |
 | `js/models.js`, `js/boss.js` | Imported character library, boss attacks and fight builder |
 | `roblox/*.luau` | What runs in Roblox. Run `node build.js` after editing |
 | `test/run.sh`, `test/ui.js` (parts: drag, page, desk, phone), `test/ui2.js`, `test/ui3.js`, `test/rig.js`, `test/ai.js`, `test/studio.js` (parts: model, shots, ui) | Runtime checks (needs [Lune](https://lune-org.github.io/docs)) and browser checks (needs Playwright) |
+
+The preview adds shader detail Roblox has no match for: surfaces that tear open per pixel, water highlights and foam, the lit world floor. In Roblox the same shapes use feathered edges, vertex colours and the optional `surface` texture.
 
 Not yet checked inside Roblox Studio itself: final look, the plugin's buttons, sound playback, avatar loading and the client/server scripts. The boss scripts were run outside Studio against a simulated player.

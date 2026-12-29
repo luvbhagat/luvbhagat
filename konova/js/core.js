@@ -32,7 +32,7 @@ const Core = (() => {
   const add = (a, b) => a.map((v, i) => R3(v + b[i]));
   const circle = (r, n = 36, y = 0, a0 = 0, a1 = 360) => { const o = []; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * D; o.push(R3(Math.sin(a) * r), y, R3(-Math.cos(a) * r)); } return o; };
 
-  const TEX = ['glow', 'spark', 'star', 'smoke', 'flame', 'ring', 'shard', 'feather', 'square', 'glyph', 'petal', 'bubble', 'flare', 'fire', 'puff', 'blaze'];
+  const TEX = ['glow', 'spark', 'star', 'smoke', 'flame', 'ring', 'shard', 'feather', 'square', 'glyph', 'petal', 'bubble', 'flare', 'fire', 'puff', 'blaze', 'splash'];
 
   // ------------------------------------------------------------------ parameters
   // n(default,min,max,step,help) number | c colour | v vector | b boolean | e enum | s text | j raw JSON
@@ -69,7 +69,7 @@ const Core = (() => {
   });
   fx('beam', 'Energy', 1.6, 'Huge energy beam from pos to "to", with spirals, lightning, muzzle rings and a hit spray.', { width: n(2.4, .2, 20, .2), to: v([0, 3, -40], 'where it hits, in scene space'), spiral: b(true), bolts: n(3, 0, 8, 1), ...col('#8b3dff', '#160628') }, (o, X) => {
     const W = [0, 0, .05, 1.35, .13, 1, .5, 1.06, .82, 1, 1, 0], w = o.width, aim = o.to, sl = [0, 0, .08, 1], hitLow = o.to[1] < 5, face = { aim, aimScale: 0 };
-    X.pr({ aim, sh: 'cyl', s: [w * .55, 1, w * .55], c: hot(o.color), mat: 'neon', sx: W, sy: sl, jit: .08 });
+    X.pr({ aim, sh: 'cyl', s: [w * .85, 1, w * .85], c: hot(o.color), mat: 'neon', sx: W, sy: sl, jit: .08 });
     X.pr({ aim, sh: 'cyl', s: [w * 1.5, 1, w * 1.5], c: o.color, mat: 'force', sx: W, sy: sl, ac: .9 });
     X.pr({ aim, sh: 'cyl', s: [w * 2.4, 1, w * 2.4], c: mix(o.color, o.color2, .4), mat: 'force', sx: W, sy: sl, ac: .45, jit: .1 });
     for (let q = 0; q < 4; q++) X.pr({ aim, sh: 'stream' + q % 2, s: [w * (.9 + q * .3), 1, w * (.9 + q * .3)], c: q % 2 ? hot(o.color) : o.color, c2: q > 1 ? o.color2 : dark(o.color, .3), mat: 'neon', sx: W, sy: sl, ac: [0, 0, .08, [1, .8, .7, .5][q], .85, .7, 1, 0], rz: [0, 90 * q, 1, 90 * q + (q % 2 ? -1 : 1) * (700 - q * 90) * o.dur] });
@@ -116,11 +116,13 @@ const Core = (() => {
     const R = o.radius, fl = o.reverse ? 180 : 0, r = [0, o.yaw, o.tilt], N = Math.ceil(o.sweep / 9), two = o.sweep > 270, w = clamp(o.width / R / .3, .5, 2.2);
     let a = -o.sweep / 2, z = o.sweep / 2; if (o.reverse) [a, z] = [z, a]; const d1 = ez('out', 0, 1, 0, .35), d0 = ez('inout', 0, 1, .3, 1);
     // the soft glow underneath, then the solid blades
-    X.ln({ r, L: [circle(R * .93, N, 0, a, z)], w: o.width * 1.25, wp: 'taper', c: o.color, d0, d1, ac: [0, .6, .5, .4, 1, 0], glow: .5 });
+    X.ln({ r, L: [circle(R * .93, N, 0, a, z)], w: o.width * .9, wp: 'taper', c: o.color, d0, d1, ac: [0, .4, .5, .26, 1, 0], glow: .3 });
     X.ln({ alt: 1, r, L: [circle(R * 1.03, N, 0, a, z)], w: o.width * .34, wp: 'taper', emis: .5, c: hot(o.color2), d0, d1, ac: [0, 1, .6, 1, 1, 0] });
     for (let k = 0; k < (two ? 2 : 1); k++) for (let q = 0; q < 3; q++) { const S = R * [1.03, .9, 1.16][q], from = -(o.sweep * .42 + 40), to = [10, 34, 62][q]; X.pr({ t: q * .03, d: o.dur - q * .03, r: [0, o.yaw, o.tilt + fl], sh: 'slash', s: [S, S * [2, 1, 1][q] * w, S], c: q == 1 ? o.color2 : o.color, c2: q == 2 ? dark(o.color, .85) : q ? o.color : dark(o.color, .45), mat: 'neon', sc: [0, .75, .25, 1, 1, 1.1], sz: q == 2 ? .97 : undefined, ry: ez('out', k * 180 - from, k * 180 - to, 0, .62).concat(1, k * 180 - to - 12), ac: [[0, .2, .08, 1, .45, .95, 1, 0], [0, 0, .15, .8, .5, .5, 1, 0], [0, 0, .2, .55, .5, .3, 1, 0]][q] }); }
     const tip = [Math.sin(z * D), 0, -Math.cos(z * D)].map(x => x * R), side = o.reverse ? -1 : 1;
     X.pt({ tex: 'spark', r, n: 40, life: [.2, .65], speed: [R * 2, R * 6], dir: [side, .1, -1], spread: 60, drag: 4, size: [0, o.width * .3, 1, 0], alpha: POP, cols: [hot(o.color2), o.color], orient: 'vel' });
+    // embers and torn air left hanging along the cut
+    for (let i = 0; i < 7; i++) { const k = (i + .5) / 7, q = (a + (z - a) * k) * D, m = [Math.sin(q), 0, -Math.cos(q)], t = R3(o.dur * k * .28), go = [m[2] * -side, .06, -m[0] * -side].map(R3); X.pt({ t, tex: 'spark', n: 8, r, off: m.map(x => R3(x * R)), life: [.16, .5], speed: [R * .8, R * 3], dir: go, spread: 26, drag: 4, size: [0, o.width * .16, 1, 0], alpha: POP, cols: [hot(o.color2), o.color], orient: 'vel' }); X.pt({ t, tex: 'puff', n: 1, r, off: m.map(x => R3(x * R * .95)), life: [.3, .5], speed: [R * .2, R * .6], dir: go, spread: 20, size: [0, o.width * .7, 1, o.width * 2], alpha: [0, .22, 1, 0], cols: [mix(o.color, '#6a6470', .5)], emis: .1, spin: 40 }); }
     X.pt({ tex: 'flare', t: o.dur * .2, n: 1, r, off: tip.map((x, i) => i == 2 ? -R * .92 : x * .25), life: [.22, .22], speed: [0, 0], size: [0, R * 1.6, 1, R * .5], alpha: POP, cols: [hot(o.color2)] });
     for (let i = 0; i < 7; i++) { const q = X.r(-60, 60) * D; X.pr({ r, sh: 'shard', p: o.pos, off: [Math.sin(q) * R * X.r(.9, 1.3), X.r(-1, 1), -Math.cos(q) * R * X.r(.9, 1.3)].map(R3), s: [.4, X.r(.4, 1), .4].map(R3), c: o.color2, c2: o.color, mat: 'neon', sc: [0, 1, .5, 1, 1, .2], ac: POP, sy: [0, 1, 1, 2] }); }
     X.li({ c: o.color, b: 6, range: R * 3, ac: POP });
@@ -134,22 +136,25 @@ const Core = (() => {
     X.pr({ ...A, sh: 'box', s: [.7, .5, w * 1.7], p: o.pos, off: [0, 1, 0], c: '#1a0d10', mat: 'metal', sc: grow });
     X.pr({ ...A, sh: 'shard', s: [1.4, 1.6, 1.6], p: o.pos, off: [0, 1.1, 0], c: o.color2, c2: o.color, mat: 'neon', sc: grow });
     X.pr({ ...A, sh: 'cyl', s: [.35, 2.2, .35], p: o.pos, off: [0, 0, 0], c: '#1a0d10', mat: 'metal', sc: grow });
-    X.ln({ ...A, L: [[0, 1, 0, 0, L * .5, 0, 0, L, 0].map(R3)], w: w * 2.6, wp: 'tail', c: o.color, sc: grow, ac: .3 });
-    if (o.flames) for (const k of [.2, .45, .7, .9]) X.pt({ ...A, off: [0, 1 + L * k, 0], tex: 'blaze', rate: 15, life: [.25, .5], speed: [1, 4], spread: 30, acc: [0, 7, 0], size: [0, w * 1.1, .4, w * 1.8, 1, w * .5], alpha: [0, 0, .2, .7, 1, 0], cols: [o.color2, o.color, dark(o.color)], emis: .6, orient: 'vel' });
+    X.ln({ ...A, L: [[0, 1, 0, 0, L * .5, 0, 0, L, 0].map(R3)], w: w * 1.3, wp: 'tail', c: o.color, sc: grow, ac: .22 });
+    if (o.flames) for (let k = .12; k < .95; k += .11) X.pt({ ...A, off: [0, R3(1 + L * k), 0], tex: 'blaze', rate: 11, life: [.18, .42], speed: [1, 5], spread: 30, acc: [0, 9, 0], size: [0, w * .5, .4, w * 1.05, 1, w * .4], alpha: [0, 0, .2, .42, 1, 0], cols: [o.color2, o.color, dark(o.color)], emis: .6, orient: 'vel' });
     X.pt({ ...A, off: [0, L * .7, 0], tex: 'spark', rate: 30, life: [.3, .8], speed: [2, 9], spread: 180, size: [0, .45, 1, 0], alpha: POP, cols: [hot(o.color2), o.color], orient: 'vel' });
     X.li({ ...A, off: [0, L / 2, 0], c: o.color, b: 5, range: L * 1.6, ac: FADE });
   });
   // Impact
   fx('explosion', 'Impact', 2, 'Layered blast: flash, spikes, shockwave, fireball, smoke, embers, light.', { size: n(10, 1, 80, .5), smoke: b(true), pillar: b(false, 'column of light'), ...col('#ff7a1f', '#ffe9a8') }, (o, X) => {
     const z = o.size, d = o.dur, low = grounded(o), B = low ? [o.pos[0], .1, o.pos[2]] : o.pos;
-    X.pr({ d: .2, sh: 'ball', s: [1, 1, 1], c: '#ffffff', mat: 'neon', sc: ez('out', z * .1, z * .55), ac: [0, 1, .5, .8, 1, 0] });
-    X.pt({ tex: 'flare', n: 1, life: [.4, .4], speed: [0, 0], size: [0, z * 4.4, .4, z * 3.2, 1, z], alpha: [0, .8, 1, 0], cols: [hot(o.color2), o.color] });
-    X.pt({ tex: 'glow', n: 1, life: [.5, .5], speed: [0, 0], size: [0, z * 2.4, 1, z * 2.8], alpha: [0, .4, 1, 0], cols: [o.color2, o.color] });
-    X.pr({ d: .55, sh: 'ball', s: [1, 1, 1], c: o.color2, mat: 'force', sc: ez('expo', z * .3, z * 3), ac: [0, .7, 1, 0] });
-    // tattered shells tearing open round the blast
-    for (let i = 0; i < 3; i++) X.pr({ t: i * .05, d: [.6, .75, .9][i], p: B, sh: 'dome' + i, s: [1, 1, 1].map(() => z * [1.05, 1.3, 1.5][i]), c: i == 1 ? o.color2 : o.color, c2: dark(o.color, [.15, .4, .6][i]), mat: 'neon', sc: ez('expo', .25, 1), ac: [0, 1, .35, .85, 1, 0], r: low ? undefined : [X.r(-50, 50), 0, X.r(-50, 50)], ry: ez('out', i * 70, i * 70 + (i % 2 ? -150 : 190)) });
-    X.pr({ d: .38, p: B, sh: 'spikes', s: [1, 1, 1].map(() => z * 1.9), c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .15, 1), ac: [0, 1, .5, .9, 1, 0], ry: X.r(0, 360) }); if (!low) X.pr({ d: .38, sh: 'spikes', s: [1, 1, 1].map(() => z * 1.9), r: [180, 40, 0], c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .15, 1), ac: [0, 1, .5, .9, 1, 0] });
-    X.pr({ d: .8, p: B, sh: low ? 'wave0' : 'halo', s: [z, z * 1.5, z], c: o.color, c2: dark(o.color, .5), mat: 'neon', sc: ez('expo', .2, 2.2), sy: [0, 1, .5, .8, 1, .1], ac: OUT }); X.pr({ t: .06, d: .7, p: B, sh: 'halo', s: [z, z, z], c: hot(o.color2), c2: o.color, mat: 'neon', sc: ez('expo', .2, 3), ac: OUT });
+    X.pr({ d: .14, sh: 'ball', s: [1, 1, 1], c: hot(o.color2), mat: 'neon', sc: ez('out', z * .1, z * .4), ac: [0, .9, .5, .6, 1, 0] });
+    X.pt({ tex: 'flare', n: 1, life: [.3, .3], speed: [0, 0], size: [0, z * 3, .4, z * 2.4, 1, z], alpha: [0, .6, 1, 0], cols: [o.color2, o.color] });
+    X.pt({ tex: 'glow', n: 1, life: [.7, .7], speed: [0, 0], size: [0, z * 2.6, 1, z * 3.4], alpha: [0, .26, 1, 0], cols: [o.color] });
+    X.pr({ d: .5, sh: 'ball', s: [1, 1, 1], c: mix(o.color2, o.color, .5), mat: 'force', sc: ez('expo', z * .3, z * 3.4), ac: [0, .4, 1, 0] });
+    // torn shells opening round the blast, mostly hidden by the fire they throw out
+    for (let i = 0; i < 2; i++) X.pr({ t: i * .05, d: [.42, .6][i], p: B, sh: 'dome' + i, s: [1, 1, 1].map(() => z * [1, 1.25][i]), c: i ? o.color2 : o.color, c2: dark(o.color, [.3, .55][i]), mat: 'neon', sc: ez('expo', .25, 1), ac: [0, .85, .35, .6, 1, 0], r: low ? undefined : [X.r(-50, 50), 0, X.r(-50, 50)], ry: ez('out', i * 70, i * 70 + (i ? -150 : 190)) });
+    X.pr({ d: .3, p: B, sh: 'spikes', s: [1, 1, 1].map(() => z * 1.6), c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .15, 1), ac: [0, .9, .4, .6, 1, 0], ry: X.r(0, 360) }); if (!low) X.pr({ d: .3, sh: 'spikes', s: [1, 1, 1].map(() => z * 1.6), r: [180, 40, 0], c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .15, 1), ac: [0, .9, .4, .6, 1, 0] });
+    X.pr({ d: .7, p: B, sh: low ? 'wave0' : 'halo', s: [z, z * 1.5, z], c: o.color, c2: dark(o.color, .6), mat: 'neon', sc: ez('expo', .2, 2.1), sy: [0, 1, .4, .8, 1, .1], ac: [0, .9, .35, .55, 1, 0] });
+    // jets of flame thrown out of the middle, and dust racing along the floor
+    X.pt({ tex: 'blaze', n: 12, life: [.3, .65], speed: [z * 1.6, z * 4.4], spread: low ? 86 : 180, drag: 3.4, size: [0, z * .5, .4, z * 1.5, 1, z * .9], alpha: [0, .9, .6, .8, 1, 0], cols: [o.color2, o.color, dark(o.color, .5)], emis: .5, orient: 'vel' });
+    if (low) X.pt({ p: add(B, [0, z * .09, 0]), t: .03, tex: 'puff', n: 22, life: [.7, 1.5], speed: [z * 2.2, z * 4.6], shape: 'disc', rad: z * .2, dir: [0, .05, 0], spread: 89, drag: 3.2, size: [0, z * .25, .3, z * .7, 1, z * 1.3], alpha: [0, .5, .5, .34, 1, 0], cols: [mix(o.color, '#7d7270', .7), '#4c474c'], emis: 0, spin: 30 });
     // fire that boils, cools and turns to smoke
     X.pt({ tex: 'fire', n: 13, life: [d * .32, d * .62], speed: [z * .9, z * 2.8], dir: [0, 1, 0], spread: low ? 88 : 180, drag: 4, acc: [0, 5, 0], size: [0, z * .8, .25, z * 1.7, 1, z * 2.5], alpha: [0, 1, .75, .95, 1, 0], cols: [hot(o.color2), o.color2, o.color, o.color], emis: .3, spin: 34 });
     X.pt({ tex: 'fire', n: 8, life: [d * .22, d * .4], speed: [z * .2, z], spread: 180, drag: 3, size: [0, z, 1, z * 2.2], alpha: [0, 1, .8, .8, 1, 0], cols: [hot(o.color2), o.color], emis: .5, spin: 50 });
@@ -168,7 +173,10 @@ const Core = (() => {
   fx('smash', 'Impact', 3, 'Ground slam: glowing cracks, thrown rock, dust, shockwave, shake.', { radius: n(12, 2, 80, 1), rocks: n(18, 0, 60, 1), burn: b(true, 'cracks glow'), ...col('#ff5a1f', '#ffd36b') }, (o, X) => {
     const R = o.radius;
     X.ground(o.pos, R, o.burn ? o.color : null, { rocks: o.rocks, slabs: 1, hot: o.burn, dust: 1, c2: o.color2 });
-    X.pt({ tex: 'glow', n: 1, life: [.35, .35], p: add(o.pos, [0, 1, 0]), speed: [0, 0], size: [0, R * 2.2, 1, R], alpha: POP, cols: [o.color2, o.color] }); X.pt({ tex: 'flare', n: 1, life: [.3, .3], p: add(o.pos, [0, 1, 0]), speed: [0, 0], size: [0, R * 2.6, 1, R], alpha: POP, cols: [hot(o.color2)] });
+    X.pt({ tex: 'glow', n: 1, life: [.35, .35], p: add(o.pos, [0, 1, 0]), speed: [0, 0], size: [0, R * 1.9, 1, R], alpha: [0, .5, 1, 0], cols: [o.color2, o.color] }); X.pt({ tex: 'flare', n: 1, life: [.24, .24], p: add(o.pos, [0, 1, 0]), speed: [0, 0], size: [0, R * 2, 1, R], alpha: [0, .6, 1, 0], cols: [o.color2] });
+    // earth blown upwards, heavy at the bottom
+    X.pt({ tex: 'puff', n: 12, life: [.8, 1.7], speed: [R * .8, R * 2.4], shape: 'disc', rad: R * .3, spread: 24, drag: 2.4, acc: [0, -R * .7, 0], size: [0, R * .3, .35, R * .75, 1, R * 1.1], alpha: [0, .85, .5, .6, 1, 0], cols: [mix(o.color, '#5a5052', .72), '#3c373c'], emis: 0, spin: 40 });
+    X.pt({ tex: 'splash', n: 5, life: [.7, 1.1], p: add(o.pos, [0, R * .5, 0]), shape: 'disc', rad: R * .4, speed: [0, R * .2], size: [0, R * .9, 1, R * 1.5], alpha: [0, .95, .8, .8, 1, 0], cols: ['#5d5355', '#3a3539'], emis: 0 });
     X.pr({ d: .4, sh: 'spikes', s: [R * .7, R * .8, R * .7], c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .1, 1), ac: POP, ry: 50 });
     X.pr({ d: .7, sh: 'wave0', s: [R, R * .9, R], c: o.color2, c2: o.color, mat: 'neon', sc: ez('expo', .1, 1.5), sy: [0, 1.3, .5, .7, 1, .05], ac: [0, 1, .5, .7, 1, 0], ry: ez('out', 0, 40) }); X.pr({ t: .05, d: .8, p: add(o.pos, [0, .25, 0]), sh: 'halo', s: [R, R * .6, R], c: hot(o.color2), c2: o.color, mat: 'neon', sc: ez('expo', .1, 2.1), ac: OUT });
     X.pt({ tex: 'spark', n: 60, life: [.4, 1.2], speed: [16, 54], spread: 70, drag: 1.5, acc: [0, -55, 0], size: [0, .65, 1, 0], alpha: POP, cols: [hot(o.color2), o.color], orient: 'vel' });
@@ -194,17 +202,22 @@ const Core = (() => {
     X.li({ p: add(o.pos, [0, o.height * .5, 0]), c: o.color, b: 7, range: R * 4, ac: [0, 0, .1, 1, 1, 0] });
   });
   fx('splash', 'Impact', 1.6, 'Crown of water or energy thrown up out of a surface.', { radius: n(8, 1, 60, .5), height: n(12, 1, 80, .5), ...col('#29a8ff', '#c9f6ff') }, (o, X) => {
-    const R = o.radius, H = o.height, up = [0, 0, .12, .8, .3, 1.08, .55, .85, .85, .2, 1, 0];
-    for (let i = 0; i < 4; i++) X.pr({ t: o.dur * [0, .05, .1, .02][i], sh: 'crown' + i % 2, s: [R * [1, .72, 1.25, .45][i], H * [1, .8, .5, 1.25][i], R * [1, .72, 1.25, .45][i]], c: i % 2 ? o.color2 : o.color, c2: dark(o.color, .35), mat: 'glass', sy: up, sx: ez('out', .45, 1.1), sz: ez('out', .45, 1.1), ac: [0, .95, .6, .85, 1, 0], ry: [0, i * 47, 1, i * 47 + 25] });
-    X.pt({ tex: 'glow', n: 110, life: [.6, 1.4], speed: [H * 1.2, H * 3], shape: 'disc', rad: R * .6, spread: 26, acc: [0, -H * 3.4, 0], size: [0, .55, 1, .15], alpha: OUT, cols: [hot(o.color2), o.color], emis: .5, orient: 'vel' });
-    X.pt({ tex: 'puff', n: 16, life: [.7, 1.5], speed: [H * .4, H * 1.3], shape: 'disc', rad: R * .5, spread: 38, drag: 1.6, acc: [0, -H * .5, 0], size: [0, R * .5, 1, R * 1.6], alpha: [0, .5, 1, 0], cols: [mix(o.color2, '#ffffff', .4), mix(o.color, '#9fb6c8', .5)], emis: .15, spin: 25 });
-    for (let i = 0; i < 3; i++) X.pr({ t: i * .14, d: o.dur * .7, p: add(o.pos, [0, .15, 0]), sh: i ? 'halo' : 'wave1', s: [R, R * .9, R], c: i ? o.color : o.color2, c2: dark(o.color, .4), mat: i ? 'neon' : 'glass', sc: ez('out', .2, 2.5 - i * .5), ac: OUT });
+    const R = o.radius, H = o.height, up = [0, .05, .14, .8, .32, 1.05, .55, .82, .85, .22, 1, 0], foam = mix(o.color2, '#ffffff', .55), mist = mix(o.color2, '#dfeaf2', .5), W = (x, y, m) => X.pt({ tex: 'splash', speed: [0, 0], alpha: [0, .9, .8, .9, 1, 0], cols: [mix(o.color2, o.color, .35), mix(o.color2, o.color, .15)], emis: .12, ...m });
+    // the wall of water, with bursts of spray in front of and behind it
+    for (let i = 0; i < 2; i++) X.pr({ t: o.dur * i * .06, d: o.dur * .86, sh: 'crown' + i, s: [R * [.95, .6][i], H * [.72, 1][i], R * [.95, .6][i]], c: mix(o.color, o.color2, i * .4), c2: dark(o.color, .45), mat: 'glass', sy: up, sx: ez('out', .45, 1.12), sz: ez('out', .45, 1.12), ac: [0, .95, .35, .8, .7, .4, 1, 0], ry: [0, i * 47, 1, i * 47 + 12] });
+    W(0, 0, { n: 1, p: add(o.pos, [0, H * .72, 0]), life: [o.dur * .8, o.dur * .8], size: H * 1.75 });
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + X.r(-.2, .2), z = H * X.r(.7, 1.1), l = o.dur * X.r(.55, .85); W(0, 0, { t: o.dur * X.r(0, .08), n: 1, p: add(o.pos, [Math.cos(a) * R * .55, z * .42, Math.sin(a) * R * .55]).map(R3), life: [l, l], speed: [R * .3, R * .45], dir: [Math.cos(a), .15, Math.sin(a)].map(R3), size: [0, z * .8, 1, z * 1.35].map(R3) }); }
+    // drops, spray and mist
+    X.pt({ tex: 'glow', n: 90, life: [.6, 1.4], speed: [H * 1.1, H * 2.9], shape: 'disc', rad: R * .6, spread: 28, acc: [0, -H * 3.4, 0], size: [0, R * .045, 1, R * .012], alpha: OUT, cols: [foam, o.color2], emis: .35, orient: 'vel' });
+    X.pt({ tex: 'puff', n: 14, life: [.8, 1.6], speed: [H * .3, H * 1.1], shape: 'disc', rad: R * .5, spread: 40, drag: 1.6, acc: [0, -H * .4, 0], size: [0, R * .5, 1, R * 1.7], alpha: [0, .34, 1, 0], cols: [foam, mist], emis: .1, spin: 25 });
+    X.pt({ p: add(o.pos, [0, R * .08, 0]), tex: 'puff', n: 24, life: [.6, 1.3], speed: [R * 1.8, R * 3], shape: 'disc', rad: R * .4, dir: [0, .04, 0], spread: 89, drag: 2.6, size: [0, R * .16, 1, R * .7], alpha: [0, .55, 1, 0], cols: [foam, mist], emis: .1, spin: 40 });
+    for (let i = 0; i < 2; i++) X.pr({ t: i * .16, d: o.dur * .7, p: add(o.pos, [0, .08, 0]), sh: 'wave1', s: [R, R * [.95, .5][i], R], c: i ? o.color : o.color2, c2: dark(o.color, .3), mat: 'glass', sc: ez('out', .35, 2.3 - i * .7), sy: [0, 1, .5, .6, 1, .05], ac: [0, .75, .5, .5, 1, 0], ry: i * 80 });
     X.li({ p: add(o.pos, [0, 4, 0]), c: o.color, b: 6, range: R * 4, ac: POP });
   });
   // Magic
   fx('pillar', 'Magic', 1.2, 'Column of light.', { radius: n(3, .3, 40, .1), height: n(60, 4, 300, 1), ...col('#ffb347', '#fff2c9') }, (o, X) => {
     const H = o.height, R = o.radius, y = [0, H / 2, 0], W = [0, 0, .08, 1.4, .18, 1, .7, .85, 1, 0], low = grounded(o);
-    X.pr({ sh: 'cyl', s: [R * .8, H, R * .8], off: y, c: hot(o.color), mat: 'neon', sx: W, jit: .06 });
+    X.pr({ sh: 'cyl', s: [R * 1.05, H, R * 1.05], off: y, c: hot(o.color), mat: 'neon', sx: W, jit: .06 });
     X.pr({ sh: 'cyl', s: [R * 2, H, R * 2], off: y, c: o.color, mat: 'force', sx: W, ac: .9 }); X.pr({ sh: 'cyl', s: [R * 3, H, R * 3], off: y, c: o.color, mat: 'force', sx: W, ac: .4 });
     for (let q = 0; q < 4; q++) X.pr({ sh: 'stream' + q % 2, s: [R * (1.3 + q * .4), H, R * (1.3 + q * .4)], off: y, c: q % 2 ? o.color2 : o.color, c2: dark(o.color, .35), mat: 'neon', sx: W, sz: W, ac: [0, 0, .1, [1, .8, .7, .5][q], .7, .6, 1, 0], ry: [0, 90 * q, 1, 90 * q + (q % 2 ? -520 : 640)] });
     X.pr({ sh: 'dome1', s: [R * 2.3, R * 1.8, R * 2.3], c: o.color, c2: dark(o.color, .4), mat: 'neon', sc: ez('out', .3, 1.2), ac: [0, .9, .6, .6, 1, 0], ry: [0, 0, 1, 260] });
@@ -256,7 +269,7 @@ const Core = (() => {
     for (let i = 0; i < 3; i++) X.pr({ sh: 'arcs' + i, s: [z * 1.9, z * 1.9, z * 1.9], c: i == 1 ? o.color2 : o.color, c2: o.color2, mat: 'neon', sc, ac: on.map((x, j) => j % 2 ? x * .7 : x), r: [i * 60, 0, i * 30], ry: [0, 0, 1, (i % 2 ? -300 : 360) * o.dur] });
     for (let i = 0; i < 14; i++) { const mv = [], a0 = X.r(0, TAU), h = X.r(-.4, .6) * z, b = X.r(.35, .75), t = X.r(0, .45), s0 = z * X.r(.15, .45); for (let k = 0; k <= 12; k++) { const s = k / 12, m = G * 1.3 * (1 - s) ** .7 + z * .3; mv.push(s, R3(Math.cos(a0 + s * 4) * m), R3(h * (1 - s)), R3(Math.sin(a0 + s * 4) * m)); } X.pr({ t: t * o.dur, d: b * o.dur * .9, mv, sh: 'rock' + i % 4, s: [s0, s0, s0].map(R3), c: '#55505c', c2: o.color, mat: 'rock', sc: [0, 0, .1, 1, .8, .9, 1, .05], rx: [0, 0, 1, 500], ry: [0, 0, 1, 400] }); }
     X.pt({ r: T, d: o.dur * .85, tex: 'spark', rate: 110, life: [.8, 1.4], speed: [G * .55, G * .7], shape: 'ringin', rad: G * 1.25, size: [0, 0, .3, z * .16, 1, .05], alpha: [0, 0, .3, 1, 1, 0], cols: [o.color2, hot(o.color)], orient: 'vel' });
-    X.pt({ tex: 'glow', n: 1, life: [o.dur, o.dur], speed: [0, 0], size: [0, 0, .16, z * 8, .9, z * 8, 1, 0], alpha: .34, cols: [o.color] }); X.pt({ tex: 'flare', n: 1, life: [o.dur, o.dur], speed: [0, 0], size: [0, 0, .16, z * 9, .9, z * 9, 1, 0], alpha: .45, cols: [o.color] });
+    X.pt({ tex: 'glow', n: 1, life: [o.dur, o.dur], speed: [0, 0], size: [0, 0, .16, z * 8, .9, z * 8, 1, 0], alpha: .14, cols: [o.color] }); X.pt({ tex: 'flare', n: 1, life: [o.dur, o.dur], speed: [0, 0], size: [0, 0, .16, z * 9, .9, z * 9, 1, 0], alpha: .2, cols: [o.color] });
     X.li({ c: o.color, b: 7, range: Math.min(60, G * 2), ac: FADE });
   });
   // Summons
@@ -318,7 +331,8 @@ const Core = (() => {
   });
   // Particles
   const P = { tex: e('spark', TEX), size: n(1, .05, 40, .05), size2: n(0, 0, 40, .05, 'size at the end'), speed: n(16, 0, 200, 1), life: n(1, .05, 8, .05), spread: n(180, 0, 180, 5, '180 is every direction'), gravity: n(0, -120, 120, 1, 'studs/s², negative falls'), drag: n(2, 0, 10, .1), area: n(0, 0, 120, .5, 'spawn radius'), glow: n(1, 0, 1, .05, '0 is solid, 1 adds light'), dir: v([0, 1, 0], 'direction'), ...col('#ffd36b', '#ff5a1f') };
-  const part = (o, X, m) => X.pt({ tex: o.tex, life: [o.life * .6, o.life], speed: [o.speed * .5, o.speed], spread: o.spread, dir: o.dir, acc: [0, o.gravity, 0], drag: o.drag, shape: o.area ? 'disc' : 'point', rad: o.area, size: [0, o.size, 1, o.size2], alpha: [0, 1, .6, .9, 1, 0], cols: [o.color, o.color2], emis: o.glow, orient: o.tex == 'spark' ? 'vel' : 'cam', spin: o.tex == 'spark' ? 0 : 120, ...m });
+  // Plain "flame" and "smoke" play the baked fire and smoke sheets, which are bigger inside their frames
+  const part = (o, X, m) => { const fl = o.tex == 'flame', sm = o.tex == 'smoke', k = fl ? 1.7 : sm ? 1.4 : 1, a = fl ? .75 : sm ? .7 : 1; X.pt({ tex: fl ? 'blaze' : sm ? 'puff' : o.tex, life: [o.life * .6, o.life], speed: [o.speed * .5, o.speed], spread: o.spread, dir: o.dir, acc: [0, o.gravity, 0], drag: o.drag, shape: o.area ? 'disc' : 'point', rad: o.area, size: [0, o.size * (fl ? 1 : k), ...(fl ? [.4, o.size * k] : []), 1, o.size2 * k].map(R3), alpha: fl || sm ? [0, 0, .15, a, .6, a * .8, 1, 0] : [0, 1, .6, .9, 1, 0], cols: fl ? [o.color, o.color2, dark(o.color2, .5)] : [o.color, o.color2], emis: fl ? o.glow * .55 : sm ? o.glow * .3 : o.glow, orient: o.tex == 'spark' || fl ? 'vel' : 'cam', spin: o.tex == 'spark' || fl ? 0 : 120, ...m }); };
   fx('burst', 'Particles', 1.2, 'One-shot particle burst. The general-purpose building block.', { count: n(40, 1, 400, 1), ...P }, (o, X) => part(o, X, { n: o.count }));
   fx('stream', 'Particles', 2, 'Continuous particles: embers, petals, snow, sparks from a hand.', { rate: n(40, 1, 300, 1), ...P }, (o, X) => part(o, X, { rate: o.rate }));
   fx('rain', 'Particles', 4, 'Falling glyphs or streaks filling the background: code rain, snow, ash.', { area: n(60, 5, 200, 1), height: n(50, 5, 150, 1), tex: e('glyph', TEX), rate: n(140, 10, 300, 1), size: n(1.4, .1, 10, .1), speed: n(24, 1, 120, 1), ...col('#2dff7a', '#0b8f3f') }, (o, X) => X.pt({ p: add(o.pos, [0, o.height, 0]), tex: o.tex, rate: o.rate, life: [o.height / o.speed * .7, o.height / o.speed], speed: [o.speed * .8, o.speed * 1.2], dir: [0, -1, 0], spread: 0, shape: 'disc', rad: o.area, size: o.size, alpha: [0, 0, .1, 1, .8, .7, 1, 0], cols: [o.color, o.color2] }));

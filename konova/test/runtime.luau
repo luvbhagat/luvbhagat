@@ -68,10 +68,12 @@ local services = {
 local built = 0
 local AssetService = {
 	CreateEditableMesh = function()
-		local m, id, verts, cols, faces = {}, 0, {}, {}, {}
+		local m, id, verts, cols, faces, uvs = {}, 0, {}, {}, {}, {}
 		function m:AddVertex(v) assert(typeof(v) == "Vector3" and v.X == v.X, "bad vertex"); id += 1; verts[id] = v; return id end
-		function m:AddColor(c, a) assert(typeof(c) == "Color3" and a == 1, "bad colour"); id += 1; cols[id] = c; return id end
+		function m:AddColor(c, a) assert(typeof(c) == "Color3" and a >= 0 and a <= 1, "bad colour"); id += 1; cols[id] = c; return id end
 		function m:AddTriangle(a, b, c) assert(verts[a] and verts[b] and verts[c] and a ~= b and b ~= c, "bad triangle"); id += 1; faces[id] = true; m.n = (m.n or 0) + 1; assert(m.n <= 20000, "too many triangles"); return id end
+		function m:AddUV(v) assert(typeof(v) == "Vector2" and v.X == v.X, "bad uv"); id += 1; uvs[id] = v; return id end
+		function m:SetFaceUVs(f, c) assert(faces[f] and #c == 3 and uvs[c[1]] and uvs[c[2]] and uvs[c[3]], "bad face uvs"); m.skinned = true end
 		function m:SetFaceColors(f, c) assert(faces[f] and #c == 3 and cols[c[1]] and cols[c[2]] and cols[c[3]], "bad face colours") end
 		return m
 	end,
@@ -93,6 +95,7 @@ local function newRequire(moduleProxy)
 	return luau.load(i.Source, { debugName = i.Name, environment = e })()
 end
 
+-- (textured scenes set MeshPart.TextureID and flipbook properties for real)
 local expected = serde.decode("json", fs.readFile(dir .. "/expected.json"))
 for _, name in fs.readDir(dir) do
 	local key = string.match(name, "^(.*)%.rbxmx$")
