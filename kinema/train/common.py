@@ -25,6 +25,16 @@ def wrap(module, world, dev):
     return torch.nn.parallel.DistributedDataParallel(module, device_ids=ids, find_unused_parameters=True)
 
 
+def fraction_done(step, steps, t0, minutes, world, dev):
+    """Progress by steps or by the clock. Rank 0's clock decides, so every process stops on the same step."""
+    f = max(step / steps, (time.time() - t0) / 60 / minutes if minutes else 0)
+    if world > 1:
+        t = torch.tensor(f, dtype=torch.float64, device=dev)
+        dist.broadcast(t, 0)
+        f = float(t)
+    return f
+
+
 def cosine_lr(step, total, peak, warmup=200, floor=0.05):
     if step < warmup:
         return peak * (step + 1) / warmup

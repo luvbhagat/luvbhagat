@@ -22,7 +22,7 @@ from ..model.flow import add_noise, resolution_shift, sample_sigma
 from ..model.pipeline import Denoiser, frame_shots, save, write_config
 from ..model.vae import VideoVAE
 from .muon import Muon
-from .common import EMA, Log, cosine_lr, setup, wrap
+from .common import EMA, Log, cosine_lr, fraction_done, setup, wrap
 
 
 @torch.no_grad()
@@ -101,7 +101,7 @@ def main():
     ema, log, t0 = EMA(model, 0.9995 if a.steps > 20000 else 0.998), Log(f"{a.out}/dit.log.jsonl"), time.time()
     model.train()
     for step in range(1, a.steps + 1):
-        frac = max(step / a.steps, (time.time() - t0) / 60 / a.minutes if a.minutes else 0)
+        frac = fraction_done(step, a.steps, t0, a.minutes, world_size, dev)
         opt.scale_lr(cosine_lr(max(min(step, 100), int(frac * a.steps)), a.steps, 1.0, warmup=100))
         use_ref = data["ref_ok"].any() and torch.rand(()) < 0.2
         pool = data["ref_ok"].nonzero()[:, 0] if use_ref else torch.arange(N)

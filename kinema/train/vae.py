@@ -11,7 +11,7 @@ from ..data.source import make_source
 from ..model.config import PRESETS
 from ..model.vae import VideoVAE
 from .muon import Muon
-from .common import EMA, Log, cosine_lr, setup, wrap
+from .common import EMA, Log, cosine_lr, fraction_done, setup, wrap
 
 
 def recon_loss(y, x):
@@ -50,7 +50,7 @@ def main():
     ema, log, src = EMA(vae), Log(f"{a.out}/vae.log.jsonl"), make_source(a.data, seed=1000 + rank)
     t0 = time.time()
     for step in range(1, a.steps + 1):
-        frac = max(step / a.steps, (time.time() - t0) / 60 / a.minutes if a.minutes else 0)
+        frac = fraction_done(step, a.steps, t0, a.minutes, world, dev)
         opt.scale_lr(cosine_lr(max(min(step, 50), int(frac * a.steps)), a.steps, 1.0, warmup=50))
         x = src.video(a.batch).to(dev)
         if step % 4 == 0:                      # still images share the codec
