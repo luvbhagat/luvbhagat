@@ -20,6 +20,7 @@ local Run = {}
 Run.__index = Run
 local V, CF, rad = Vector3.new, CFrame.new, math.rad
 local HIDDEN = CF(0, -5000, 0)
+local BASIC = { ball = true, cyl = true, wedge = true, box = true }
 
 ---------------------------------------------------------------- math shared with the browser preview
 local Ease = {}
@@ -198,9 +199,9 @@ end
 
 ---------------------------------------------------------------- primitives
 function Run:part(props)
-	local p = Instance.new(props.class or "Part")
+	local p = if props.copy then props.copy:Clone() else Instance.new(props.class or "Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if not props.copy then p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth end
 	p.Size = props.size or V(0.2, 0.2, 0.2)
 	p.Transparency = props.transparency or 0
 	p.CFrame = HIDDEN
@@ -235,13 +236,100 @@ function Run:frame(p, u)
 	return world, length
 end
 
+---------------------------------------------------------------- 3D shapes
+-- Rocks, energy domes, slashes and the rest. Looked for in this order:
+--   1. MeshParts named like the shape in a "Shapes" folder under Runtime (import shapes.glb from the asset pack)
+--   2. built on the fly with EditableMesh, from the data under Runtime.Meshes. Works in Studio; a published game needs
+--      Game Settings > Security > Allow Mesh / Image APIs, which asks for a verified owner
+--   3. plain parts and lines, so a scene always plays
+local templates, warned = {}, false
+local function ramp(h, main, edge, mat)
+	if mat == "rock" then return Color3.new(main.R * (0.45 + 0.55 * h), main.G * (0.45 + 0.55 * h), main.B * (0.45 + 0.55 * h)) end
+	if mat == "black" then return main end
+	if h < 0.65 then return edge:Lerp(main, h / 0.65) end
+	return main:Lerp(Color3.new(1, 1, 1), (math.min(1, h) - 0.65) / 0.35 * 0.7)
+end
+local function shapeData(name)
+	local folder = script:FindFirstChild("Meshes")
+	local module = folder and folder:FindFirstChild(name)
+	return module and require(module)
+end
+local function buildShape(p, data)
+	local service = game:GetService("AssetService")
+	local mesh = service:CreateEditableMesh()
+	local main = if p.mat == "rock" or p.mat == "black" then Color3.new(1, 1, 1) else color(p.c)
+	local edge = if p.c2 then color(p.c2) else main:Lerp(Color3.new(), 0.55)
+	local ids, shade, tints = {}, {}, {}
+	for i = 1, #data.h do
+		ids[i] = mesh:AddVertex(V(data.v[i * 3 - 2], data.v[i * 3 - 1], data.v[i * 3]) / 1000)
+		local h = data.h[i]
+		if not tints[h] then tints[h] = mesh:AddColor(ramp(h / 20, main, edge, p.mat), 1) end
+		shade[i] = tints[h]
+	end
+	local both = p.mat ~= "rock" and p.mat ~= "glass" -- glowing shells are seen from inside too
+	for i = 1, #data.t, 3 do
+		local a, b, c = data.t[i], data.t[i + 1], data.t[i + 2]
+		mesh:SetFaceColors(mesh:AddTriangle(ids[a], ids[b], ids[c]), { shade[a], shade[b], shade[c] })
+		if both then mesh:SetFaceColors(mesh:AddTriangle(ids[a], ids[c], ids[b]), { shade[a], shade[c], shade[b] }) end
+	end
+	local part = service:CreateMeshPartAsync(Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	part.Color = Color3.new(1, 1, 1) -- the colours are in the mesh
+	return part
+end
+local function shapeKey(p) return if p.mat == "rock" or p.mat == "black" then p.sh .. p.mat else p.sh .. p.c .. (p.c2 or "") .. (p.mat or "") end
+local function shape(p)
+	local plain = p.mat == "rock" or p.mat == "black" -- shaded in grey and tinted per part, so one mesh serves every colour
+	local key = shapeKey(p)
+	local found = templates[key]
+	if found ~= nil then return found end
+	found = false
+	local data = shapeData(p.sh)
+	if data then
+		local folder = script:FindFirstChild("Shapes")
+		local own = folder and folder:FindFirstChild(p.sh, true)
+		if own and own:IsA("MeshPart") then
+			local copy = own:Clone()
+			copy.Color = color(p.c)
+			found = { part = copy, size = vec(data.s), mid = vec(data.o), tint = plain }
+		else
+			local ok, part = pcall(buildShape, p, data)
+			if ok and part then found = { part = part, size = vec(data.s), mid = vec(data.o), tint = plain }
+			elseif not warned then
+				warned = true
+				warn("[Konova] 3D shapes are off here, so simple parts are used. Turn on Allow Mesh / Image APIs, or add the Shapes folder. " .. tostring(part))
+			end
+		end
+	end
+	templates[key] = found
+	return found
+end
+-- Builds every shape a scene needs, so nothing hitches on the first cast
+function Runtime.preload(scene)
+	local n = 0
+	for _, p in scene.prims do
+		if p.k == "pr" and not BASIC[p.sh] and templates[shapeKey(p)] == nil then
+			shape(p)
+			n += 1
+			if n % 3 == 0 then task.wait() end
+		end
+	end
+end
+-- What a shape turns into without meshes: part class, size against the shape's own, transparency. Missing = left out
+local SIMPLE = { rock = { "Part", 0.75 }, slab = { "Part", 0.85 }, spike = { "WedgePart", 0.6 }, shard = { "WedgePart", 0.7 }, blade = { "Part", 0.7 }, dome = { "Ball", 1 } }
+
 local MATERIAL = { neon = Enum.Material.Neon, glass = Enum.Material.Glass, force = Enum.Material.ForceField, rock = Enum.Material.Slate, metal = Enum.Material.Metal, black = Enum.Material.Neon }
 local Make = {}
 
 function Make.pr(run, p)
-	local part = run:part({ class = if p.sh == "wedge" then "WedgePart" else "Part" })
+	local mesh = not BASIC[p.sh] and shape(p)
+	local simple = not BASIC[p.sh] and not mesh and SIMPLE[string.match(p.sh, "^%a+")]
+	if p.alt and run.meshes or not BASIC[p.sh] and not mesh and not simple then return function() end end
+	local part = run:part({ class = if p.sh == "wedge" then "WedgePart" elseif simple and simple[1] ~= "Ball" then simple[1] else "Part", copy = mesh and mesh.part })
+	local grow, mid = if mesh then mesh.size elseif simple and shapeData(p.sh) then vec(shapeData(p.sh).s) * simple[2] else Vector3.one, if mesh then mesh.mid elseif simple and shapeData(p.sh) then vec(shapeData(p.sh).o) else Vector3.zero
+	if simple and simple[1] == "Ball" then part.Shape, grow, mid = Enum.PartType.Ball, V(2, 2, 2), Vector3.zero end
 	if p.sh == "ball" then part.Shape = Enum.PartType.Ball elseif p.sh == "cyl" then part.Shape = Enum.PartType.Cylinder end
-	part.Color, part.Material = color(p.c), MATERIAL[p.mat] or Enum.Material.SmoothPlastic
+	part.Material = if simple and simple[1] == "Ball" then Enum.Material.ForceField else MATERIAL[p.mat] or Enum.Material.SmoothPlastic
+	if not mesh or mesh.tint then part.Color = color(p.c) end
 	local base = if p.mat == "glass" then 0.18 else 0
 	local s = p.s
 	return function(u, life)
@@ -251,7 +339,9 @@ function Make.pr(run, p)
 		if p.sh == "cyl" and p.sx and not p.sz then kz = kx end
 		if sc <= 0.001 or kx <= 0.001 or ky <= 0.001 then part.CFrame = HIDDEN; return end
 		local size = V(s[1] * kx, s[2] * ky, s[3] * kz) * sc
-		if p.aim then
+		if p.aim and p.aimScale == 0 then
+			cf *= CFrame.Angles(-math.pi / 2, 0, 0) -- faces along the aim, keeps its own size
+		elseif p.aim then
 			size = V(s[1] * kx * sc, length * ky, s[3] * kz * sc)
 			cf = cf * CF(0, 0, -length * ky / 2) * CFrame.Angles(-math.pi / 2, 0, 0)
 		else
@@ -266,7 +356,8 @@ function Make.pr(run, p)
 			end
 		end
 		if p.sh == "cyl" then size, cf = V(size.Y, size.X, size.Z), cf * CFrame.Angles(0, 0, math.pi / 2) end -- Roblox cylinders lie on X
-		part.Size, part.CFrame = size, cf
+		if not BASIC[p.sh] then cf, size = cf * CF(mid * size), size * grow end
+		part.Size, part.CFrame = size:Max(V(0.05, 0.05, 0.05)), cf
 		part.Transparency = if p.ac then 1 - curve(p.ac, u) else base
 	end
 end
@@ -276,6 +367,7 @@ function Make.pt(run, p)
 	local e = Instance.new("ParticleEmitter")
 	e.Enabled, e.LightInfluence, e.LockedToPart = false, 0, false
 	e.Texture = Textures.particle(p.tex)
+	if Textures.sheet(p.tex) then e.FlipbookLayout, e.FlipbookMode = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot end
 	e.Color, e.LightEmission = gradient(p.cols), p.emis or 1
 	e.Size, e.Transparency = sequence(p.size, function(x) return x end), sequence(p.alpha or 1, function(x) return 1 - math.clamp(x, 0, 1) end)
 	e.Lifetime, e.Speed = NumberRange.new(p.life[1], p.life[2]), NumberRange.new(p.speed[1], p.speed[2])
@@ -698,6 +790,10 @@ function Runtime.play(scene, options)
 	local caster = options.caster
 	local run = setmetatable({ scene = scene, t = 0, queue = table.clone(scene.prims), nextPrim = 1, live = {}, rigs = {}, extras = {}, connections = {}, shake = Vector3.zero, cinematic = options.cinematic }, Run)
 	table.sort(run.queue, function(a, b) return a.t < b.t end)
+	for _, p in scene.prims do -- the older line versions of a shape only play where shapes cannot
+		if p.k == "pr" and not BASIC[p.sh] then run.meshes = shape(p) and true or false; break end
+	end
+	if run.meshes then for i = #run.queue, 1, -1 do if run.queue[i].alt then table.remove(run.queue, i) end end end
 	run.origin = options.origin or (if caster then groundFrame(caster) else CFrame.identity)
 	run.endedEvent = Instance.new("BindableEvent")
 	run.ended = run.endedEvent.Event

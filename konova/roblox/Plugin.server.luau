@@ -67,6 +67,7 @@ local function play(cinematic)
 	local copy = kit:Clone()
 	local ok, err = pcall(function()
 		local Runtime, Scene = require(copy.Runtime), require(copy.Scene)
+		Runtime.preload(Scene)
 		local cam = Workspace.CurrentCamera
 		local origin = CFrame.identity
 		for _, s in Selection:Get() do

@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ContextActionService = game:GetService("ContextActionService")
 local kit = script.Parent
 local Runtime, Scene = require(kit:WaitForChild("Runtime")), require(kit:WaitForChild("Scene"))
+task.spawn(Runtime.preload, Scene)
 local remote = kit:WaitForChild("Cast")
 local player = Players.LocalPlayer
 local KEY, current = Enum.KeyCode.F, nil

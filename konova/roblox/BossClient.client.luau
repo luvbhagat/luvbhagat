@@ -5,6 +5,9 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local kit = script.Parent
 local Runtime, Config = require(kit:WaitForChild("Runtime")), require(kit:WaitForChild("Config"))
+task.spawn(function()
+	for _, attack in kit:WaitForChild("Attacks"):GetChildren() do Runtime.preload(require(attack)) end
+end)
 local remote, current = kit:WaitForChild("BossEvent"), kit:WaitForChild("Boss")
 local Loops = game:GetService("HttpService"):JSONDecode(kit:WaitForChild("Data").Value).loops
 local player = Players.LocalPlayer

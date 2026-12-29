@@ -1,6 +1,6 @@
 // node test/boss.js <outdir>  Checks boss attacks and writes a playable boss kit for test/boss.luau.
 const r = __dirname + '/../js/', fs = require('fs'), assert = require('assert'), out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
-global.THREE = require('../vendor/three.min.js'); global.Sfx = require(r + 'sfx.js'); global.Core = require(r + 'core.js'); global.Rig = require(r + 'rig.js'); global.LUAU = require(r + 'luau.js'); Object.assign(global, require(r + 'assets.js')); global.Boss = require(r + 'boss.js'); const Export = require(r + 'export.js');
+global.THREE = require('../vendor/three.min.js'); global.Shapes = require('../js/shapes.js'); global.Sfx = require(r + 'sfx.js'); global.Core = require(r + 'core.js'); global.Rig = require(r + 'rig.js'); global.LUAU = require(r + 'luau.js'); Object.assign(global, require(r + 'assets.js')); global.Boss = require(r + 'boss.js'); const Export = require(r + 'export.js');
 const b = Boss.make(), J = JSON.stringify; for (const kind in Boss.KIT) {
   const s = Boss.attack(b, kind, 'x'), f = Boss.facts({ id: 'x', kind, scene: s }), q = Boss.KIT[kind]; assert(f.hits.length && f.hits.every(h => Math.abs(h.t - q.hit) < .06), kind + ' damage is off the beat'); assert(f.far > 15, kind + ' reaches too little');
   const hero = Core.compile(s).anim.B, p = Rig.rootAt(hero, q.hit), home = s.actors[1].pos, x = home[0] - p.x, z = home[2] - p.z; assert(!f.hits.some(h => Boss.inside(h, x, z)), kind + ' hits the hero who dodged');

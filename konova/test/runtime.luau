@@ -17,7 +17,7 @@ local methods = {
 	Fire = function() end,
 	IsA = function(i, c) return i:IsA(c) end,
 	WaitForChild = function(i, n) return wrap(assert(i:FindFirstChild(n), "no child " .. n)) end,
-	FindFirstChild = function(i, n) local f = i:FindFirstChild(n); return f and wrap(f) end,
+	FindFirstChild = function(i, n, deep) local f = i:FindFirstChild(n, deep); return f and wrap(f) end,
 	FindFirstChildOfClass = function(i, n) local f = i:FindFirstChildOfClass(n); return f and wrap(f) end,
 	GetChildren = function(i) local o = {}; for k, c in i:GetChildren() do o[k] = wrap(c) end; return o end,
 	GetDescendants = function(i) local o = {}; for k, c in i:GetDescendants() do o[k] = wrap(c) end; return o end,
@@ -64,9 +64,23 @@ local services = {
 	RunService = { Heartbeat = signal, Stepped = signal, BindToRenderStep = function() end, UnbindFromRenderStep = function() end, IsRunning = function() return true end },
 	Lighting = wrap(lighting), UserInputService = { TouchEnabled = false }, Players = {}, HttpService = { JSONDecode = function(_, s) return serde.decode("json", s) end },
 }
-local env = { warn = function(...) problem(...) end }
+-- Stands in for EditableMesh, with its rules: ids must exist, one colour id per corner, at most 60000 corners and 20000 triangles
+local built = 0
+local AssetService = {
+	CreateEditableMesh = function()
+		local m, id, verts, cols, faces = {}, 0, {}, {}, {}
+		function m:AddVertex(v) assert(typeof(v) == "Vector3" and v.X == v.X, "bad vertex"); id += 1; verts[id] = v; return id end
+		function m:AddColor(c, a) assert(typeof(c) == "Color3" and a == 1, "bad colour"); id += 1; cols[id] = c; return id end
+		function m:AddTriangle(a, b, c) assert(verts[a] and verts[b] and verts[c] and a ~= b and b ~= c, "bad triangle"); id += 1; faces[id] = true; m.n = (m.n or 0) + 1; assert(m.n <= 20000, "too many triangles"); return id end
+		function m:SetFaceColors(f, c) assert(faces[f] and #c == 3 and cols[c[1]] and cols[c[2]] and cols[c[3]], "bad face colours") end
+		return m
+	end,
+	CreateMeshPartAsync = function(_, content) assert(content.mesh.n > 0, "empty mesh"); built += 1; return wrap(roblox.Instance.new("MeshPart")) end,
+}
+local env = { warn = function(...) if not string.find((...), "3D shapes are off here") then problem(...) end end, task = { wait = function() end } }
 for k, v in roblox do env[k] = v end
 env.Instance = { new = function(c) return wrap(roblox.Instance.new(c)) end }
+env.Content = { fromObject = function(m) return { mesh = m } end }
 env.typeof = function(v) return if real[v] then "Instance" else typeof(v) end
 env.game = { GetService = function(_, n) return services[n] end }
 env.workspace = setmetatable({ CurrentCamera = camera }, {})
@@ -106,6 +120,10 @@ for _, name in fs.readDir(dir) do
 	if worst > 0.02 then problem(key, "pose differs from the preview by", tostring(worst)) end
 	-- 2. play it through, cinematic and not, full quality and phone quality
 	for _, mode in { { true, 1 }, { false, 0.6 } } do
+		services.AssetService = if mode[1] then AssetService else nil -- once with real shapes, once with the plain-part fallback
+		Runtime, built = newRequire(k.Runtime), 0
+		Runtime.preload(Scene)
+		local early = built
 		Runtime.Quality, emitted = mode[2], 0
 		local peak, ok = 0, true
 		local run = Runtime.play(Scene, { cinematic = mode[1], origin = roblox.CFrame.new(20, 3, -8) * roblox.CFrame.Angles(0, 1, 0), gui = wrap(gui) })
@@ -116,8 +134,9 @@ for _, name in fs.readDir(dir) do
 			if run.done then break end
 		end
 		if not run.done then problem(key, "never finished") end
+		if built ~= early then problem(key, "built shapes after preload") end
 		if #world:GetChildren() + #lighting:GetChildren() + #gui:GetChildren() > 0 then problem(key, "left instances behind"); world:ClearAllChildren(); lighting:ClearAllChildren() end
-		print(string.format("%-20s cinematic=%-5s  peak instances %5d  burst particles %4d  pose error %.4f over %d values", key, tostring(mode[1]), peak, emitted, worst, compared))
+		print(string.format("%-20s cinematic=%-5s  shapes %3d  peak instances %5d  burst particles %4d  pose error %.4f over %d values", key, tostring(mode[1]), built, peak, emitted, worst, compared))
 	end
 end
 luau.compile(roblox.deserializeModel(fs.readFile(dir .. "/plugin.rbxmx_"))[1].Source)
