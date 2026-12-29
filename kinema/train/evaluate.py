@@ -106,10 +106,13 @@ def audio_onsets(w, pitch):
 
 
 def hum_or_siren(w):
-    s = np.abs(np.fft.rfft(w[: W.SAMPLES] * np.hanning(min(len(w), W.SAMPLES))))
-    f = np.fft.rfftfreq(min(len(w), W.SAMPLES), 1 / W.SR)
-    low, high = s[(f > 95) & (f < 180)].max(), s[(f > 1050) & (f < 1950)].max()
-    if max(low, high) < 45:
+    """Loudest of the two bands by RMS. Band energy, not peak height: the siren sweeps, so its peak depends on phase."""
+    n = min(len(w), W.SAMPLES)
+    s = np.abs(np.fft.rfft(w[:n] * np.hanning(n))) ** 2
+    f = np.fft.rfftfreq(n, 1 / W.SR)
+    rms = lambda a, b: np.sqrt(2 * s[(f > a) & (f < b)].sum() / (n * np.sum(np.hanning(n) ** 2)))
+    low, high = rms(95, 180), rms(1050, 1950)
+    if max(low, high) < 0.02:
         return "silence"
     return "a low hum plays" if low > high else "a siren plays"
 
