@@ -1,0 +1,105 @@
+// Body movement for effects: whatever is put in a scene, the character winds up, strikes on the beat and recovers.
+// Keys made here carry `auto` (the moment of the strike), so they can be replaced later; keys made by hand never are.
+'use strict';
+const Act = (() => {
+  const R3 = Core.R3, rad = Math.PI / 180, k = (t, pose, ease = 'inout', o = {}) => ({ t, pose, ease, ...o }), flip = p => { const o = {}; for (const n in p) { const [x, y, z] = p[n], m = n.replace(/^(Right|Left)/, s => s == 'Right' ? 'Left' : 'Right'); o[m] = n == 'root' ? [-x, y, z] : [x, -y, -z]; } return o; };
+  // Time 0 is the start of the effect, D how long it lasts. f: how much of the way to the target is covered, y: height, turn: spin in degrees, m: mirrored
+  const RUN = (a, z, f0, f1) => { const n = Math.max(1, Math.round((z - a) / .19)); return Array.from({ length: n }, (_, i) => k(a + (z - a) * (i + 1) / n, 'dash', 'linear', { f: f0 + (f1 - f0) * (i + 1) / n, m: i % 2 })); };
+  const MOVES = {
+    throw: ['Throw', () => [k(-.6, 'charge', 'out'), k(-.18, 'windup'), k(.02, 'blast', 'expo'), k(.4, 'blast'), k(.95, 'stance')]],
+    beam: ['Beam', D => [k(-.8, 'charge', 'out'), k(-.14, 'charge'), k(.02, 'blast', 'expo'), k(Math.max(.4, D - .2), 'blast'), k(Math.max(.4, D - .2) + .6, 'stance')]],
+    cast: ['Cast', () => [k(-.65, 'charge', 'out'), k(-.16, 'raise', 'back'), k(.02, 'blast', 'expo'), k(.55, 'blast'), k(1.1, 'stance')]],
+    call: ['Summon', D => [k(-.6, 'charge', 'out'), k(-.02, 'raise', 'back'), k(.45, 'summon', 'back'), k(Math.max(.9, Math.min(D, 4) - .3), 'summon'), k(Math.max(.9, Math.min(D, 4) - .3) + .6, 'stance')]],
+    pound: ['Ground pound', () => [k(-.65, 'crouch', 'out'), k(-.34, 'overhead', 'out', { y: 3 }), k(-.16, 'overhead', 'inout', { y: 3.2 }), k(0, 'slam', 'in'), k(.55, 'slam'), k(1.1, 'stance')]],
+    leap: ['Leaping slam', () => [k(-.85, 'crouch', 'out'), k(-.42, 'overhead', 'out', { f: .6, y: 6 }), k(-.18, 'overhead', 'inout', { f: .85, y: 6.4 }), k(0, 'slam', 'in', { f: 1 }), k(.6, 'slam', 'inout', { f: 1 }), k(1.15, 'stance', 'inout', { f: 1 })], 2.5],
+    slash: ['Slash', () => [k(-.72, 'charge', 'out'), k(-.34, 'dash', 'in', { f: .5 }), k(-.12, 'windup', 'out', { f: .94 }), k(.08, 'slash', 'expo', { f: 1 }), k(.5, 'slash', 'inout', { f: 1 }), k(1, 'stance', 'inout', { f: 1 })], 4],
+    cross: ['Double slash', () => [k(-.72, 'charge', 'out'), k(-.34, 'dash', 'in', { f: .5 }), k(-.12, 'windup', 'out', { f: .94 }), k(.06, 'slash', 'expo', { f: .97 }), k(.13, 'slash', 'inout', { f: .97 }), k(.27, 'slash', 'expo', { f: 1, m: 1 }), k(.7, 'slash', 'inout', { f: 1, m: 1 }), k(1.2, 'stance', 'inout', { f: 1 })], 4],
+    spin: ['Spin', () => [k(-.72, 'charge', 'out'), k(-.34, 'dash', 'in', { f: .5 }), k(-.1, 'windup', 'out', { f: .95 }), ...[1, 2, 3, 4].map(i => k(i * .15 - .02, 'wide', i > 3 ? 'out' : 'linear', { f: 1, turn: i * 120, y: -.3 })), ...[5, 6].map(i => k(.58 + (i - 4) * .14, 'land', 'out', { f: 1, turn: i * 120 })), k(1.1, 'land', 'inout', { f: 1, turn: 720 }), k(1.5, 'stance', 'inout', { f: 1, turn: 720 })], 3],
+    air: ['Air combo', () => [k(-.6, 'crouch', 'out'), k(-.2, 'dash', 'in', { f: .8 }), k(.05, 'uppercut', 'expo', { f: 1, y: 2.5 }), k(.25, 'slash', 'expo', { f: 1, y: 4.5 }), k(.45, 'kick', 'expo', { f: 1, y: 6.5 }), k(.66, 'slash', 'expo', { f: 1, y: 8.5, m: 1 }), k(.85, 'float', 'out', { f: .95, y: 5 }), k(1.2, 'land', 'in', { f: .9 }), k(1.45, 'land', 'inout', { f: .9 }), k(1.85, 'stance', 'inout', { f: .9 })], 3.5],
+    barrage: ['Punch flurry', D => [k(-.6, 'charge', 'out'), k(-.24, 'dash', 'in', { f: .7 }), k(-.08, 'windup', 'out', { f: 1 }), ...Array.from({ length: 8 }, (_, i) => k(.02 + i * .1, 'punch', 'out', { f: 1, m: i % 2 })), k(1, 'punch', 'inout', { f: 1, m: 1 }), k(1.5, 'stance', 'inout', { f: 1 })], 3],
+    punch: ['Punch', () => [k(-.5, 'charge', 'out'), k(-.16, 'windup', 'inout', { f: .85 }), k(.03, 'punch', 'expo', { f: 1 }), k(.45, 'punch', 'inout', { f: 1 }), k(.95, 'stance', 'inout', { f: 1 })], 3],
+    kick: ['Kick', () => [k(-.5, 'charge', 'out'), k(-.16, 'windup', 'inout', { f: .85 }), k(.03, 'kick', 'expo', { f: 1 }), k(.4, 'kick', 'inout', { f: 1 }), k(.9, 'stance', 'inout', { f: 1 })], 3.4],
+    wield: ['Swing a weapon', D => [k(-.35, 'crouch', 'out'), k(.15, 'raise', 'back'), k(.7, 'overhead', 'out'), k(1, 'overhead'), k(1.18, 'slam', 'in'), k(1.5, 'slam'), k(1.68, 'windup', 'out'), k(1.86, 'slash', 'expo'), k(Math.max(2.3, D), 'slash'), k(Math.max(2.3, D) + .5, 'stance')]],
+    guard: ['Guard', D => [k(-.3, 'stance', 'out'), k(-.02, 'block', 'expo'), k(Math.max(.5, D - .15), 'block'), k(Math.max(.5, D - .15) + .45, 'stance')]],
+    power: ['Power up', D => [k(-.4, 'crouch', 'out'), k(-.02, 'charge', 'out'), k(.55, 'charge'), k(.85, 'roar', 'back'), k(Math.max(1.4, D - .2), 'roar'), k(Math.max(1.4, D - .2) + .6, 'stance')]],
+    gather: ['Gather energy', D => [k(-.35, 'windup', 'out'), k(0, 'charge', 'out'), k(Math.max(.6, D - .1), 'charge'), k(Math.max(.6, D - .1) + .5, 'stance')]],
+    heal: ['Heal', D => [k(-.4, 'kneel', 'out'), k(.35, 'kneel'), k(.95, 'summon', 'back'), k(Math.max(1.4, D - .2), 'summon'), k(Math.max(1.4, D - .2) + .6, 'idle')]],
+    roar: ['Roar', D => [k(-.35, 'crouch', 'out'), k(.06, 'roar', 'back'), k(Math.max(.8, D - .3), 'roar'), k(Math.max(.8, D - .3) + .6, 'stance')]],
+    warn: ['Threaten, then slam', D => [k(-.1, 'stance'), k(.35, 'overhead', 'out'), k(D - .16, 'overhead'), k(D, 'slam', 'in'), k(D + .5, 'slam'), k(D + 1, 'stance')]],
+    dash: ['Dash', () => [k(-.4, 'crouch', 'out'), k(-.02, 'crouch'), k(.3, 'dash', 'expo', { f: .95 }), k(.52, 'land', 'out', { f: 1 }), k(.75, 'land', 'inout', { f: 1 }), k(1.2, 'stance', 'inout', { f: 1 })], 0],
+    blink: ['Teleport', () => [k(-.4, 'charge', 'out'), k(.1, 'charge'), k(.14, 'charge', 'linear', { f: 1 }), k(.4, 'land', 'out', { f: 1 }), k(.9, 'stance', 'inout', { f: 1 })], 0],
+    run: ['Run', D => [k(-.3, 'crouch', 'out'), ...RUN(-.05, D, 0, 1), k(D + .25, 'land', 'out', { f: 1 }), k(D + .7, 'stance', 'inout', { f: 1 })], 3],
+    jump: ['Jump and land', () => [k(-1, 'crouch', 'out'), k(-.52, 'leap', 'out', { f: .5, y: 7.5 }), k(-.36, 'leap', 'inout', { f: .65, y: 7.6 }), k(0, 'land', 'in', { f: 1 }), k(.5, 'land', 'inout', { f: 1 }), k(1, 'stance', 'inout', { f: 1 })], 0],
+    victory: ['Celebrate', D => [k(-.35, 'crouch', 'out'), k(.05, 'victory', 'back'), k(Math.max(1, D), 'victory'), k(Math.max(1, D) + .5, 'idle')]],
+  };
+  const BY = {}; for (const [m, ids] of Object.entries({
+    throw: 'fireball ice-shard chain-lightning arcane-orb', beam: 'energy-beam', cast: 'flame-wave ice-prison holy-burst void-ring thunder-nova impact-frame', pound: 'inferno-burst frost-wave ice-spikes thorn-burst shadow-spikes rock-wave', leap: 'heavy-smash ground-break crater-slam',
+    call: 'meteor-rain flame-vortex blizzard lightning-strike thunder-field dark-sky-storm leaf-tornado blossom-storm magic-circle gravity-field cosmic-collapse light-ray divine-judgement nightfall tidal-splash sea-leviathan phoenix storm-dragon', slash: 'slash', cross: 'cross-slash', spin: 'spin-attack', air: 'air-combo', barrage: 'punch-barrage', wield: 'greatsword', dash: 'dash-trail', blink: 'blink', run: 'dribble', jump: 'jump-landing',
+    guard: 'shield', heal: 'heal', power: 'power-up speed-boost', gather: 'energy-charge', warn: 'circle-warning line-warning cone-warning multi-zone-warning', roar: 'rage-aura rage-tint', punch: 'speed-lines', victory: 'k-o-slam victory' })) for (const id of ids.split(' ')) BY[id] = m;
+  // Any single effect, also ones the AI made up. The first of these in a group decides
+  const TYPE = { dribble: 'run', afterimage: 'dash', telegraph: 'warn', beam: 'beam', slash: 'slash', blade: 'wield', orb: 'throw', shield: 'guard', aura: 'power', creature: 'call', blackhole: 'call', smash: 'pound', crystals: 'pound', charge: 'gather', lightning: 'throw', circle: 'call', vortex: 'call', pillar: 'call', drawing: 'call', explosion: 'cast', splash: 'cast', debris: 'pound', burst: 'cast', stream: 'cast', ring: 'cast', rain: 'call', moon: 'call', world: 'call', grid: 'call', speedlines: 'punch', impact: 'punch', title: 'victory' }, ORDER = Object.keys(TYPE);
+  const typeMove = o => o.type == 'lightning' && o.pos?.[1] > 14 ? 'call' : o.type == 'orb' && o.pos?.[1] > 14 ? 'call' : TYPE[o.type], groupMove = l => { const o = [...l].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type)).find(q => TYPE[q.type]); return o ? [typeMove(o), o] : null; };
+  const moveFor = a => BY[a.id] || groupMove(a.fx)?.[0] || null;
+
+  // ---- where everyone is
+  const turn = ([x, y, z], deg) => { const c = Math.cos(deg * rad), s = Math.sin(deg * rad); return [x * c + z * s, y, z * c - x * s]; }, dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), actor = (s, id) => s.actors.find(a => a.id == id);
+  function rootAt(s, id, t) { const l = s.anim[id] || [], i = l.findIndex(q => q.t > t), a = l[i < 0 ? l.length - 1 : Math.max(0, i - 1)], b = i > 0 ? l[i] : a, u = b && b != a ? (t - a.t) / (b.t - a.t) : 0, p = a?.pose.root || [0, 0, 0], q = b?.pose.root || p; return [p[0] + (q[0] - p[0]) * u, 0, p[2] + (q[2] - p[2]) * u]; }
+  const spot = (s, id, t) => { const a = actor(s, id), r = turn(rootAt(s, id, t), a.yaw); return [a.pos[0] + r[0], 0, a.pos[2] + r[2]]; };
+  const foeOf = (s, id, t) => { const p = spot(s, id, t); return s.actors.filter(a => a.id != id).sort((a, b) => dist(spot(s, a.id, t), p) - dist(spot(s, b.id, t), p))[0]; };
+  const ahead = (s, id, t, n = 14) => { const f = foeOf(s, id, t), p = spot(s, id, t), a = actor(s, id), v = turn([0, 0, -n], a.yaw); return f ? spot(s, f.id, t) : [p[0] + v[0], 0, p[2] + v[2]]; };
+  const angle = (from, to) => dist(from, to) < .2 ? null : Math.atan2(from[0] - to[0], from[2] - to[2]) / rad;
+
+  // ---- keys
+  function pose(key, d, yaw, s) {
+    let p = Core.cleanPose(key.pose), r = p.root || [0, 0, 0]; if (key.m) { p = flip(p); r = p.root || r; } const far = Math.hypot(r[0], r[2]) > 1.5; p.root = [far ? 0 : r[0], far ? 0 : r[1], far ? 0 : r[2]]; let w = turn(p.root, yaw); p.root = [w[0] + d[0], p.root[1] + (key.y || 0) * s, w[2] + d[2]].map(R3); if (far) p.free = 1; return p;
+  }
+  // The whole body faces the target. Animals get their own poses first, since a turned body is hard to recognise afterwards
+  function face(a, key, deg) { const free = key.pose.free; delete key.pose.free; if (Math.abs(deg % 360) < 4 && !free) return key; let q = Core.adapt ? Core.adapt(a, [key])[0] : key; if (free && q != key) q = { ...q, pose: { ...q.pose, root: key.pose.root } }; const t = q.pose.LowerTorso || [0, 0, 0], e = v => new THREE.Quaternion().setFromEuler(new THREE.Euler(v[0] * rad, v[1] * rad, v[2] * rad, 'XYZ')), o = new THREE.Euler().setFromQuaternion(e([0, deg, 0]).multiply(e(t)), 'XYZ'); return { ...q, pose: { ...q.pose, LowerTorso: [o.x, o.y, o.z].map(x => R3(x / rad)) } }; }
+  const same = (p, q) => Core.J.every(j => (p[j] || [0, 0, 0]).every((x, i) => Math.abs(x - (q[j]?.[i] || 0)) < 1)) && Math.hypot((p.root?.[0] || 0) - (q.root?.[0] || 0), (p.root?.[2] || 0) - (q.root?.[2] || 0)) < .3;
+  // Somebody posed this stretch by hand (or it came with the scene): leave it
+  const busy = (s, id, a, z) => { const l = s.anim[id] || [], own = l.filter(q => q.auto === undefined); if (own.some((q, i) => q.t > a + .02 && q.t < z - .02 && own[i - 1] && !same(q.pose, own[i - 1].pose))) return true; const i = l.findIndex(q => q.t >= z - .02), n = l[i], p = l[i - 1]; return !!(n && p && n.auto === undefined && p.auto === undefined && !same(n.pose, p.pose) && n.t - p.t < 2.5); };
+  function write(s, id, keys, hit, { force } = {}) {
+    let l = s.anim[id] ||= [], a = keys[0].t, z = keys[keys.length - 1].t; if (force) { l = l.filter(q => (q.t < a - .01 || q.t > z + .01) && !(q.auto >= a && q.auto <= z)); if (!l.length) l.push({ t: 0, ease: 'inout', pose: Core.cleanPose('idle') }); }
+    else { const near = l.filter(q => q.auto !== undefined); if (near.some(q => Math.abs(q.auto - hit) < .22)) return 'shared'; if (busy(s, id, a, z)) return 'busy'; const before = Math.max(-1, ...near.map(q => q.auto).filter(x => x < hit)), next = near.filter(q => q.auto > hit).map(q => q.t); a = Math.max(a, before + .12); if (next.length) z = Math.min(z, Math.min(...next) - .02); keys = keys.filter(q => q.t > a - .001 && q.t <= z || q.t == keys[0].t).map((q, i) => i ? q : { ...q, t: Math.max(q.t, a) }).filter((q, i, m) => !i || q.t > m[i - 1].t + .03); l = l.filter(q => q.auto > hit || q.t < a - .01 || q.auto === undefined && q.t > z); }
+    const last = l.filter(q => q.t < a - .01).pop(), rest = Core.cleanPose('idle'), lead = R3(Math.max(0, a - .28)); if (!last) l.push({ t: 0, ease: 'inout', pose: rest, ...(a > .02 ? {} : { auto: R3(hit) }) }); else if (last.t < lead - .05) l.push({ t: lead, ease: 'inout', pose: Core.copy(last.pose), auto: R3(hit) });
+    s.anim[id] = [...l, ...keys.map(q => ({ t: R3(q.t), ease: q.ease, pose: q.pose, auto: R3(hit) }))].sort((p, q) => p.t - q.t).filter((q, i, m) => !i || q.t > m[i - 1].t + .004); return 'ok';
+  }
+  // Plays move `name` so that its strike falls on time t. Returns what happened
+  function play(s, id, name, t, { to, D = 1, force } = {}) {
+    const M = MOVES[name], a = actor(s, id); if (!M || !a) return 'none'; const keys = M[1](Math.max(.3, D)), sc = a.scale || 1, t0 = t + keys[0].t, r0 = rootAt(s, id, t0), from = spot(s, id, t0), goal = to || ahead(s, id, t0), deg = angle(from, goal), yaw = deg === null ? 0 : ((deg - a.yaw + 540) % 360) - 180, gap = Math.max(0, dist(from, goal) - (M[2] || 0) * (sc + 1) / 2), dir = turn([0, 0, -1], yaw), go = M[2] === undefined ? 0 : gap;
+    const list = keys.map((q, i) => { const f = (q.f || 0) * go; return face(a, { t: Math.max(0, t + q.t), ease: q.ease, pose: pose(q, [r0[0] + dir[0] * f, 0, r0[2] + dir[2] * f], yaw, sc) }, yaw + (q.turn || 0)); }); return write(s, id, list, t, { force });
+  }
+  const lead = name => MOVES[name] ? -MOVES[name][1](1)[0].t : 0;
+  // Whoever stands in the blast is hit by it
+  const HEAVY = { smash: o => o.radius >= 9, explosion: o => o.size >= 8, blackhole: () => 1, beam: () => 1 }, HURT = { explosion: 1, slash: 1, burst: 1, ring: 1, smash: 1, crystals: 1, splash: 1, vortex: 1, lightning: 1, pillar: 1, beam: 1 };
+  function react(s, by, fx, mid) {
+    const done = []; for (const b of s.actors) { if (b.id == by) continue; const o = fx.filter(o => HURT[o.type] && !o.at).sort((p, q) => p.t - q.t).find(o => { const p = spot(s, b.id, o.t), e = o.to || o.pos, r = 4 + Math.min(6, (o.radius || o.size || 4) * .5); if (dist(p, e) < r && e[1] < 16) return true; if (o.type != 'beam') return false; const d = dist(o.pos, o.to) || 1, u = Math.max(0, Math.min(1, ((p[0] - o.pos[0]) * (o.to[0] - o.pos[0]) + (p[2] - o.pos[2]) * (o.to[2] - o.pos[2])) / d / d)); return dist(p, [o.pos[0] + (o.to[0] - o.pos[0]) * u, 0, o.pos[2] + (o.to[2] - o.pos[2]) * u]) < 4; }) || (mid && dist(spot(s, b.id, fx[0].t), mid) < 5 ? { type: 'hit', t: fx[0].t + .2 } : null); if (!o) continue;
+      const t = o.t + (o.type == 'lightning' || o.type == 'slash' ? .06 : .04), big = fx.some(q => Math.abs(q.t - o.t) < .3 && HEAVY[q.type]?.(q)), sc = b.scale || 1, src = spot(s, by, o.t), me = spot(s, b.id, t), r0 = rootAt(s, b.id, t), deg = angle(me, src) ?? b.yaw, yaw = ((deg - b.yaw + 540) % 360) - 180, L = big && sc < 1.8 ? [k(-.02, 'stance'), k(.14, 'hit', 'expo', { b: 1 }), k(.5, 'launched', 'out', { b: 5, y: 5 }), k(1, 'down', 'in', { b: 8, y: -2.45 }), k(1.7, 'down', 'inout', { b: 8, y: -2.45 }), k(2.2, 'kneel', 'inout', { b: 8 }), k(2.7, 'stance', 'inout', { b: 8 })] : [k(-.02, 'stance'), k(.12, 'hit', 'expo', { b: 1.2 }), k(.4, 'hit', 'inout', { b: 1.6 }), k(.95, 'stance', 'inout', { b: 1.6 })], v = turn([0, 0, 1], yaw);
+      if (write(s, b.id, L.map(q => face(b, { t: Math.max(0, t + q.t), ease: q.ease, pose: pose(q, [r0[0] + v[0] * (q.b || 0), 0, r0[2] + v[2] * (q.b || 0)], yaw, 1) }, yaw)), t) == 'ok') done.push(b.id); } return done;
+  }
+
+  // ---- a ready-made effect between two places: `from` stands for the caster, `to` for the target
+  function place(a, t, from, to, id = 'A') {
+    const own = a.near || ['dash', 'blink', 'jump'].includes(BY[a.id]), deg = angle(from, to), yaw = deg ?? 0, base = BY[a.id] == 'jump' ? to : from, put = p => { const near = own || p[2] > -5, q = turn(near ? p : [p[0], p[1], p[2] + 14], yaw), o = near ? base : to; return [o[0] + q[0], q[1], o[2] + q[2]].map(R3); }, out = [];
+    for (const f of a.fx) { const o = Core.copy(f), F = Core.FX[o.type].params; o.t = R3(t + f.t); if (o.at) o.at = o.at.replace(/^A\./, id + '.'); else if (!['world', 'moon'].includes(o.type)) { if (F.to) o.to = put(o.to || F.to.d); if (o.pos) o.pos = put(o.pos); if (F.path && o.path) o.path = o.path.map(q => [q[0] + (to[0]) * .5, q[1], q[2] + (to[2] + 14) * .5].map(R3)); } if (F.yaw && Math.abs(yaw) > 1) o.yaw = R3((((o.yaw || 0) + yaw + 540) % 360) - 180); if (o.dir && !o.at) o.dir = turn(o.dir, yaw).map(R3); out.push(o); }
+    if (BY[a.id] == 'blink') out.push(...out.filter(o => ['pillar', 'burst'].includes(o.type)).map(o => ({ ...Core.copy(o), t: R3(o.t + .14), pos: o.pos.map((x, i) => R3(x + to[i] - from[i])) }))); return out;
+  }
+  // Adds an effect to a scene with its movement. p: where it was dropped, if anywhere. Returns { t, state, list }
+  function add(s, a, t, { p, id = 'A', sound, act = true } = {}) {
+    const name = act ? moveFor(a) : null, moves = name && MOVES[name][2] !== undefined, D = Math.max(...a.fx.map(q => q.t + q.dur)); let at = name ? Math.max(t, R3(lead(name))) : t; const l = s.anim[id] || [], clash = l.some(q => q.auto !== undefined && Math.abs(q.auto - at) < .22), from = spot(s, id, at), self = a.near && !moves, hop = ['dash', 'blink', 'jump'].includes(name); let to = self ? from : p || ahead(s, id, at, hop ? 10 : 14); const foe = foeOf(s, id, at), room = 2 + 1.4 * ((actor(s, id)?.scale || 1) + (foe?.scale || 1)); // a jump ends in front of the opponent, not inside
+    if (hop && foe && dist(to, spot(s, foe.id, at)) < room) { const e = spot(s, foe.id, at), d = dist(from, e) || 1, u = Math.max(0, d - room) / d; to = [from[0] + (e[0] - from[0]) * u, 0, from[2] + (e[2] - from[2]) * u]; }
+    const list = [...place(a, at, from, to, id), ...(sound ? sound(a, at) : [])].map(o => Core.cleanEffect(o, s)).filter(Boolean), state = !name ? 'none' : clash ? 'shared' : play(s, id, name, at, { to: self ? undefined : to, D: name == 'warn' ? a.fx[0].dur : name == 'run' ? a.fx[0].dur : D }), hurt = act && a.role != 'warn' && !a.near ? react(s, id, list, a.role == 'hit' && to) : [];
+    s.effects.push(...list); const end = Math.max(...list.map(o => o.t + Math.min(o.dur, 3)), ...s.actors.flatMap(q => (s.anim[q.id] || []).filter(k => k.auto !== undefined).map(k => k.t))); if (s.dur < end) s.dur = R3(Math.min(60, end + .1)); return { t: at, state, list, name, hurt, start: Math.max(0, R3(at - (state == 'ok' ? lead(name) : 0))) };
+  }
+  // Movement for effects that are already there: groups them by moment, each group gets one move
+  const still = (s, id) => { const l = s.anim[id] || []; return l.every(q => same(q.pose, l[0].pose)); };
+  function fill(s) {
+    for (const a of s.actors) s.anim[a.id] = (s.anim[a.id] || []).filter(q => q.auto === undefined); const fx = s.effects.filter(o => !o.off && TYPE[o.type]).sort((a, b) => a.t - b.t), groups = []; for (const o of fx) { const g = groups[groups.length - 1]; g && o.t - g[0].t < .4 ? g.push(o) : groups.push([o]); } let n = 0, last = -9;
+    for (const g of groups) { const [name, o] = groupMove(g), id = /^(\w+)\./.exec(o.at || '')?.[1], by = actor(s, id) ? id : s.actors[0].id, hit = Math.max(o.t, .05), scr = Core.FX[o.type].group == 'Scene'; const lands = ['pound', 'cast', 'punch'].includes(TYPE[o.type]) && fx.some(q => ['orb', 'dribble'].includes(q.type) && q.t < o.t - .1 && Math.abs(q.t + q.dur - o.t) < .25); // the blast of a thrown ball needs no move of its own
+      if (lands || hit - last < .45 && TYPE[o.type] != 'warn') { react(s, by, g); continue; } const e = o.to || o.pos, to = o.at || scr || !e || ['creature', 'moon', 'blackhole', 'rain', 'world', 'grid'].includes(o.type) || dist(e, spot(s, by, hit)) < 2.5 ? undefined : [e[0], 0, e[2]]; if (play(s, by, name, hit, { to, D: Math.min(o.dur, 4) }) == 'ok') { n++; last = hit; } if (o.type != 'telegraph') react(s, by, g); }
+    const end = Math.max(0, ...s.actors.flatMap(a => s.anim[a.id].filter(q => q.auto !== undefined).map(q => q.t))); if (end > s.dur) s.dur = R3(Math.min(60, end)); return n;
+  }
+  const clear = (s, id, t) => { const l = s.anim[id] || [], g = l.filter(q => q.auto !== undefined).sort((a, b) => Math.abs(a.auto - t) - Math.abs(b.auto - t))[0]; if (!g || Math.abs(g.auto - t) > .9) return false; s.anim[id] = l.filter(q => q.auto !== g.auto); return true; };
+  return { MOVES, moveFor, typeMove, play, add, fill, still, clear, lead, react, ahead, spot };
+})();
+if (typeof module !== 'undefined') module.exports = Act;

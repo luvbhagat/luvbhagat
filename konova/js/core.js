@@ -474,7 +474,7 @@ const Core = (() => {
       return q;
     });
     const seen = new Set(); o.actors.forEach((a, i) => { if (seen.has(a.id)) a.id = 'P' + (i + 1); seen.add(a.id); });
-    o.anim = {}; for (const a of o.actors) o.anim[a.id] = (Array.isArray(x.anim?.[a.id]) ? x.anim[a.id] : []).filter(k => k && typeof k === 'object').slice(0, 200).map(k => ({ t: num(k.t, 0, 0, 60), ease: Ease[k.ease] ? k.ease : 'inout', pose: cleanPose(k.pose) })).sort((p, q) => p.t - q.t);
+    o.anim = {}; for (const a of o.actors) o.anim[a.id] = (Array.isArray(x.anim?.[a.id]) ? x.anim[a.id] : []).filter(k => k && typeof k === 'object').slice(0, 200).map(k => ({ t: num(k.t, 0, 0, 60), ease: Ease[k.ease] ? k.ease : 'inout', pose: cleanPose(k.pose), ...(Number.isFinite(k.auto) ? { auto: k.auto } : {}) })).sort((p, q) => p.t - q.t);
     o.camera = (Array.isArray(x.camera) ? x.camera : []).filter(k => k && typeof k === 'object').slice(0, 200).map(k => ({ t: num(k.t, 0, 0, 60), pos: vec(k.pos, [10, 6, 14]), look: vec(k.look, [0, 3, 0]), fov: num(k.fov, 60, 10, 110), roll: num(k.roll, 0, -180, 180), ease: Ease[k.ease] ? k.ease : 'inout' })).sort((p, q) => p.t - q.t);
     o.effects = (Array.isArray(x.effects) ? x.effects : []).map(k => cleanEffect(k, o)).filter(Boolean).slice(0, 200); return o;
   }

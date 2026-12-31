@@ -53,6 +53,10 @@ Attacks are staged (gather, strain, strike, follow through, recover) for people,
 
 **Put the boss in my game** downloads a folder for `ReplicatedStorage`: the rigged boss, attacks, entrance, defeat, health bar, and a server script that chases players, picks attacks in range, deals damage, gets angry at half health and respawns. Place a part named `KonovaBossSpawn` where it should stand. Settings are in the `Config` module. Clicking near the boss hurts it for testing; set `TestPunch = false` once you have weapons.
 
+## Characters act out effects
+
+Putting an effect in a scene (drop, tap or prompt) also animates the character: wind-up, strike on the beat, recovery, and whoever stands in the blast reacts. The selected character does it, otherwise the first. Movement you posed yourself is never overwritten. Under Effects: switch it off with **Character acts it out**, or press **Animate whole scene** for a scene that has effects but no movement. On a selected effect, **Character move** picks another move.
+
 ## 3D models
 
 **Creatures** (default style, `js/creature.js` on top of `js/flesh.js`): soft rounded bodies with a painted, knitted-looking texture, illustrated eyes, and crisp hard details (gold trim, horns, gems, armour, layered fur, wings), 12,000 to 30,000 triangles each. Claude writes a short recipe, looks at pictures of the result and corrects it. Without Claude the words themselves choose the animal, element and extras. Twenty-four ready-made ones are on the page. Plans: four-legged beast, upright brute, coiled serpent, fish, bird, bug, octopus, prop.
@@ -81,6 +85,7 @@ Fonts: Kanit, Figtree and Bangers, all under the SIL Open Font License.
 | `js/motion.js` | Turns pose keys into natural movement (momentum, planted feet, paws and steps, weight, breathing) when a scene is compiled, for the preview and Roblox alike |
 | `js/core.js` | Scene format, all effects, poses, looks. Add an effect to `FX` and it appears in the UI, the AI prompt and the export |
 | `js/assets.js` | The draggable effects, the four fight styles and the instant (no AI) scene mixer |
+| `js/act.js` | Body movement for effects: picks a move for every effect, times the strike to it, faces the target, makes the target react. `test/act.js` checks it |
 | `js/sfx.js`, `js/audio.js` | Sound recipes and synthesiser, playback and imported audio |
 | `previews/`, `test/previews.js` | Animated thumbnails and the script that renders them. Run it after changing an asset |
 | `js/skin.js`, `js/powers.js` | Skeleton guess, joint weights, bending; power ideas |
